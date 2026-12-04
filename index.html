@@ -1,38 +1,112 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
+    <head>
+        <meta charset="UTF-8">
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+        <meta name="viewport"
+            content="width=device-width, initial-scale=1.0">
 
-    <title>UMLStudio</title>
+        <title>Iniciar sesión | UMLStudio</title>
 
-    <link rel="stylesheet" href="./css/main.css">
-</head>
-<body>
+        <link rel="stylesheet" href="./css/main.css">
+        <link rel="stylesheet" href="./css/auth.css">
+    </head>
 
-    <main class="tarjeta">
+    <body class="auth-body">
 
-        <span class="etiqueta">UML EDITOR</span>
+        <aside class="brand-panel">
 
-        <h1>UMLStudio<span>.</span></h1>
+            <a class="logo" href="./index.html">
+                UMLStudio<span>.</span>
+            </a>
 
-        <p class="descripcion">
-            Editor de diagramas de casos de uso
-            y diagramas de secuencia.
-        </p>
+            <div class="introduction">
 
-        <div class="conexion">
-            <span id="indicador"></span>
+                <span class="tagline">UML EDITOR</span>
 
-            <p id="estado">
-                Comprobando conexión...
-            </p>
-        </div>
+                <h1>
+                    Diseña.<br>
+                    Modela.<br>
+                    Construye.
+                </h1>
 
-    </main>
+                <p>
+                    Crea y administra tus diagramas de
+                    casos de uso y secuencia desde un
+                    mismo espacio de trabajo.
+                </p>
 
-    <script type="module" src="./js/main.js"></script>
-</body>
+            </div>
+
+            <footer>
+                UMLStudio &copy; 2026
+            </footer>
+
+        </aside>
+
+        <main class="form-panel">
+
+            <section class="form-container">
+
+                <h2>Bienvenido</h2>
+
+                <p class="subtitle">
+                    Inicia sesión para continuar.
+                </p>
+
+                <form id="login-form">
+
+                    <div class="form-field">
+                        <label for="email">
+                            Correo electrónico
+                        </label>
+
+                        <input
+                            type="email"
+                            id="email"
+                            name="correo"
+                            placeholder="correo@ejemplo.com"
+                            autocomplete="email"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="password">
+                            Contraseña
+                        </label>
+
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Introduce tu contraseña"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <output id="message" class="message" hidden></output>
+
+                    <button type="submit" class="primary-button">
+                        Iniciar sesión
+                    </button>
+
+                </form>
+
+                <p class="alternative-link">
+                    ¿No tienes una cuenta?
+
+                    <a href="./pages/register.html">
+                        Crear una cuenta
+                    </a>
+                </p>
+
+            </section>
+
+        </main>
+
+        <script type="module" src="./js/login.js"></script>
+
+    </body>
 </html>

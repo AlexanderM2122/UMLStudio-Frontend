@@ -1,26 +1,24 @@
-import { peticionAPI } from './api/client.js';
+import { apiRequest } from './api/client.js';
 
-const estado = document.getElementById('estado');
-const indicador = document.getElementById('indicador');
+const status = document.getElementById('status');
+const indicator = document.getElementById('indicator');
 
-async function comprobarConexion() {
+async function checkConnection() {
     try {
-        const datos = await peticionAPI('/health');
+        const data = await apiRequest('/health');
 
-        estado.textContent =
+        status.textContent =
             'Servidor y base de datos conectados';
 
-        indicador.className = 'conectado';
+        indicator.className = 'connected';
 
-        console.log(datos);
-    } catch (error) {
-        estado.textContent =
-            'No se pudo conectar con el servidor';
+        console.log(data);
+    } catch {
+        status.textContent =
+            'No fue posible conectar con el servidor.';
 
-        indicador.className = 'error';
-
-        console.error(error);
+        indicator.className = 'error';
     }
 }
 
-await comprobarConexion();
+await checkConnection();

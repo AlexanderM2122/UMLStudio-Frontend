@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Mis proyectos | UMLStudio</title>
+
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+
+<body>
+
+    <header class="top-bar">
+
+        <a class="brand" href="./dashboard.html">
+            UMLStudio<span>.</span>
+        </a>
+
+        <div class="profile" id="profile" hidden>
+
+            <span id="user-name"></span>
+
+            <button id="logout-button" type="button">
+                Cerrar sesión
+            </button>
+
+        </div>
+
+    </header>
+
+    <main class="content">
+
+        <output id="session-status">
+            Comprobando sesión...
+        </output>
+
+        <section id="user-panel" hidden>
+
+            <h1 id="welcome">Bienvenido</h1>
+
+            <p>Bienvenido a tu espacio de trabajo.</p>
+
+            <div class="empty-panel">
+
+                <h2>Mis proyectos</h2>
+
+                <p>
+                    Aquí podrás crear y administrar
+                    tus diagramas UML.
+                </p>
+
+            </div>
+
+        </section>
+
+        <output id="message"
+                class="message error"
+                hidden></output>
+
+    </main>
+
+    <script type="module"
+            src="../js/dashboard.js"></script>
+
+</body>
+</html>
