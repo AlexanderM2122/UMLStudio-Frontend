@@ -22,9 +22,14 @@
 
         <div class="profile" id="profile" hidden>
 
+            <span id="user-avatar" class="avatar"
+                  aria-hidden="true"></span>
+
             <span id="user-name"></span>
 
-            <button id="logout-button" type="button">
+            <button id="logout-button"
+                    class="secondary-button"
+                    type="button">
                 Cerrar sesión
             </button>
 
@@ -32,36 +37,395 @@
 
     </header>
 
-    <main class="content">
+    <output id="session-status" class="session-status">
+        Comprobando sesión...
+    </output>
 
-        <output id="session-status">
-            Comprobando sesión...
-        </output>
+    <div class="workspace" id="user-panel" hidden>
 
-        <section id="user-panel" hidden>
+        <aside class="sidebar">
 
-            <h1 id="welcome">Bienvenido</h1>
+            <p class="sidebar-title">
+                Espacio de trabajo
+            </p>
 
-            <p>Bienvenido a tu espacio de trabajo.</p>
+            <nav aria-label="Navegación principal">
 
-            <div class="empty-panel">
+                <a href="./dashboard.html"
+                   class="nav-link active"
+                   aria-current="page">
 
-                <h2>Mis proyectos</h2>
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.7"
+                         aria-hidden="true">
 
-                <p>
-                    Aquí podrás crear y administrar
-                    tus diagramas UML.
-                </p>
+                        <path d="M3 7V5h7l2 2h9v13H3z"/>
+
+                    </svg>
+
+                    Mis proyectos
+
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                UMLStudio
+                <span>Editor de diagramas UML</span>
+            </div>
+
+        </aside>
+
+        <main class="workspace-content">
+
+            <section class="page-heading">
+
+                <div>
+
+                    <span id="welcome"
+                          class="welcome"></span>
+
+                    <h1>Mis proyectos</h1>
+
+                    <p>
+                        Organiza y administra tus diagramas UML.
+                    </p>
+
+                </div>
+
+                <button id="new-project-button"
+                        class="primary-button"
+                        type="button">
+
+                    <span aria-hidden="true">+</span>
+
+                    Nuevo proyecto
+
+                </button>
+
+            </section>
+
+            <section class="statistics"
+                     aria-label="Resumen de proyectos">
+
+                <article class="stat-card">
+
+                    <span class="stat-label">
+                        Proyectos totales
+                    </span>
+
+                    <strong id="project-count">0</strong>
+
+                </article>
+
+                <article class="stat-card">
+
+                    <span class="stat-label">
+                        Diagramas totales
+                    </span>
+
+                    <strong id="diagram-count">0</strong>
+
+                </article>
+
+            </section>
+
+            <section class="projects-section">
+
+                <div class="projects-toolbar">
+
+                    <h2>Todos los proyectos</h2>
+
+                    <div class="search-field">
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             aria-hidden="true">
+
+                            <circle cx="10.5" cy="10.5" r="6.5"/>
+
+                            <path d="M16 16l5 5"/>
+
+                        </svg>
+
+                        <input
+                            type="search"
+                            id="project-search"
+                            aria-label="Buscar proyectos"
+                            placeholder="Buscar proyectos..."
+                            maxlength="150"
+                        >
+
+                    </div>
+
+                </div>
+
+                <output id="message"
+                        class="message"
+                        hidden></output>
+
+                <output id="projects-status"
+                        class="projects-status">
+                    Cargando proyectos...
+                </output>
+
+                <div id="projects-grid"
+                     class="projects-grid"></div>
+
+                <section id="empty-state"
+                         class="empty-state"
+                         hidden>
+
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.2"
+                         aria-hidden="true">
+
+                        <path d="M3 7V5h7l2 2h9v13H3z"/>
+
+                    </svg>
+
+                    <h3 id="empty-title">
+                        Aún no tienes proyectos
+                    </h3>
+
+                    <p id="empty-description">
+                        Crea tu primer proyecto para comenzar.
+                    </p>
+
+                    <button id="empty-create-button"
+                            class="primary-button"
+                            type="button">
+                        Crear proyecto
+                    </button>
+
+                </section>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <template id="project-template">
+
+        <article class="project-card">
+
+            <div class="project-card-header">
+
+                <div class="project-icon">
+
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.6"
+                         aria-hidden="true">
+
+                        <path d="M3 7V5h7l2 2h9v13H3z"/>
+
+                    </svg>
+
+                </div>
+
+                <div class="project-actions">
+
+                    <button class="icon-button"
+                            data-action="edit"
+                            type="button"
+                            title="Editar proyecto"
+                            aria-label="Editar proyecto">
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             aria-hidden="true">
+
+                            <path d="M4 16l12-12 4 4-12 12H4z"/>
+                            <path d="M14 6l4 4"/>
+
+                        </svg>
+
+                    </button>
+
+                    <button class="icon-button danger-icon"
+                            data-action="delete"
+                            type="button"
+                            title="Eliminar proyecto"
+                            aria-label="Eliminar proyecto">
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             aria-hidden="true">
+
+                            <path d="M3 6h18M9 6V3h6v3"/>
+                            <path d="M6 6l1 15h10l1-15"/>
+                            <path d="M10 10v7M14 10v7"/>
+
+                        </svg>
+
+                    </button>
+
+                </div>
 
             </div>
 
-        </section>
+            <h3 class="project-name">Proyecto: </h3>
 
-        <output id="message"
-                class="message error"
-                hidden></output>
+            <p class="project-description"></p>
 
-    </main>
+            <span class="diagram-label"></span>
+
+            <footer class="project-card-footer">
+
+                <span class="project-date"></span>
+
+                <button class="open-project-button"
+                        data-action="open"
+                        type="button">
+                    Abrir proyecto
+                </button>
+
+            </footer>
+
+        </article>
+
+    </template>
+
+    <dialog id="project-dialog"
+            class="modal"
+            aria-labelledby="project-dialog-title">
+
+        <form id="project-form">
+
+            <div class="modal-heading">
+
+                <h2 id="project-dialog-title">
+                    Nuevo proyecto
+                </h2>
+
+                <button id="close-project-dialog"
+                        class="close-button"
+                        type="button"
+                        aria-label="Cerrar ventana">
+                    &times;
+                </button>
+
+            </div>
+
+            <p class="modal-description">
+                Define la información de tu proyecto.
+            </p>
+
+            <div class="form-field">
+
+                <label for="project-name">
+                    Nombre del proyecto
+                </label>
+
+                <input
+                    type="text"
+                    id="project-name"
+                    name="name"
+                    placeholder="Ej. Sistema de ventas"
+                    minlength="2"
+                    maxlength="150"
+                    required
+                >
+
+            </div>
+
+            <div class="form-field">
+
+                <label for="project-description">
+                    Descripción (opcional)
+                </label>
+
+                <textarea
+                    id="project-description"
+                    name="description"
+                    placeholder="Describe brevemente el proyecto..."
+                    rows="4"
+                    maxlength="500"
+                ></textarea>
+
+            </div>
+
+            <output id="project-form-message"
+                    class="message error"
+                    hidden></output>
+
+            <div class="modal-actions">
+
+                <button id="cancel-project-button"
+                        class="secondary-button"
+                        type="button">
+                    Cancelar
+                </button>
+
+                <button id="save-project-button"
+                        class="primary-button"
+                        type="submit">
+                    Crear proyecto
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+    <dialog id="delete-dialog"
+            class="modal"
+            aria-labelledby="delete-dialog-title">
+
+        <form id="delete-form">
+
+            <h2 id="delete-dialog-title">
+                Eliminar proyecto
+            </h2>
+
+            <p>
+                ¿Deseas eliminar el proyecto
+                <strong id="delete-project-name"></strong>?
+            </p>
+
+            <p class="delete-warning">
+                Esta acción eliminará también todos los diagramas
+                asociados y no podrá deshacerse.
+            </p>
+
+            <output id="delete-form-message"
+                    class="message error"
+                    hidden></output>
+
+            <div class="modal-actions">
+
+                <button id="cancel-delete-button"
+                        class="secondary-button"
+                        type="button"
+                        autofocus>
+                    Cancelar
+                </button>
+
+                <button id="confirm-delete-button"
+                        class="danger-button"
+                        type="submit">
+                    Eliminar proyecto
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
 
     <script type="module"
             src="../js/dashboard.js"></script>
