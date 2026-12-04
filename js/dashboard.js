@@ -69,8 +69,7 @@ const state = {
 const MESSAGES = Object.freeze({
     CONNECTION_ERROR: 'No fue posible conectar con el servidor.',
     INVALID_DATA: 'Verifica los datos ingresados.',
-    LOGOUT_ERROR: 'No fue posible cerrar la sesión.',
-    EDITOR_UNAVAILABLE: 'La gestión de diagramas estará disponible próximamente.'
+    LOGOUT_ERROR: 'No fue posible cerrar la sesión.'
 });
 
 function showMessage(element, text, type = 'error') {
@@ -485,10 +484,8 @@ function handleProjectAction(event) {
             break;
 
         case 'open':
-            showMessage(
-                elements.message,
-                MESSAGES.EDITOR_UNAVAILABLE,
-                'success'
+            window.location.assign(
+                `./project.html?id=${encodeURIComponent(project.id)}`
             );
             break;
 

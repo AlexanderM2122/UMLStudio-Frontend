@@ -352,6 +352,7 @@
     overflow: hidden;
     overflow-wrap: anywhere;
     -webkit-line-clamp: 2;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
     font-size: 14px;
     line-height: 1.5;

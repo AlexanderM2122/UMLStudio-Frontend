@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Diagramas | UMLStudio</title>
+
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link rel="stylesheet" href="../css/project.css">
+</head>
+
+<body>
+
+    <header class="top-bar">
+
+        <a class="brand" href="./dashboard.html">
+            UMLStudio<span>.</span>
+        </a>
+
+        <div id="profile" class="profile" hidden>
+
+            <span id="user-avatar"
+                  class="avatar"
+                  aria-hidden="true"></span>
+
+            <span id="user-name"></span>
+
+            <button id="logout-button"
+                    class="secondary-button"
+                    type="button">
+                Cerrar sesión
+            </button>
+
+        </div>
+
+    </header>
+
+    <output id="page-status" class="session-status">
+        Cargando proyecto...
+    </output>
+
+    <div id="project-workspace" class="workspace" hidden>
+
+        <aside class="sidebar">
+
+            <p class="sidebar-title">
+                Espacio de trabajo
+            </p>
+
+            <nav aria-label="Navegación principal">
+
+                <a href="./dashboard.html" class="nav-link">
+
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.7"
+                         aria-hidden="true">
+                        <path d="M3 7V5h7l2 2h9v13H3z"/>
+                    </svg>
+
+                    Mis proyectos
+
+                </a>
+
+                <span class="nav-link active">
+                    Diagramas del proyecto
+                </span>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                UMLStudio
+                <span>Editor de diagramas UML</span>
+            </div>
+
+        </aside>
+
+        <main class="workspace-content">
+
+            <nav class="breadcrumbs"
+                 aria-label="Ruta de navegación">
+
+                <a href="./dashboard.html">
+                    Mis proyectos
+                </a>
+
+                <span aria-hidden="true">/</span>
+
+                <span id="breadcrumb-project"
+                      aria-current="page"></span>
+
+            </nav>
+
+            <section class="page-heading">
+
+                <div>
+
+                    <h1 id="project-title">Proyecto: </h1>
+
+                    <p id="project-description"></p>
+
+                </div>
+
+                <button id="new-diagram-button"
+                        class="primary-button"
+                        type="button">
+                    + Nuevo diagrama
+                </button>
+
+            </section>
+
+            <section class="statistics"
+                     aria-label="Resumen de diagramas">
+
+                <article class="stat-card">
+
+                    <span class="stat-label">
+                        Casos de uso
+                    </span>
+
+                    <strong id="use-case-count">0</strong>
+
+                </article>
+
+                <article class="stat-card">
+
+                    <span class="stat-label">
+                        Diagramas de secuencia
+                    </span>
+
+                    <strong id="sequence-count">0</strong>
+
+                </article>
+
+            </section>
+
+            <section>
+
+                <div class="projects-toolbar">
+
+                    <h2>Mis diagramas</h2>
+
+                    <div class="diagram-filters">
+
+                        <div class="search-field">
+
+                            <input type="search"
+                                   id="diagram-search"
+                                   aria-label="Buscar diagramas"
+                                   placeholder="Buscar diagramas..."
+                                   maxlength="150">
+
+                        </div>
+
+                        <select id="diagram-filter"
+                                aria-label="Filtrar por tipo">
+
+                            <option value="all">
+                                Todos los tipos
+                            </option>
+
+                            <option value="use_case">
+                                Casos de uso
+                            </option>
+
+                            <option value="sequence">
+                                Secuencia
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <output id="message"
+                        class="message"
+                        hidden></output>
+
+                <output id="diagrams-status"
+                        class="projects-status">
+                    Cargando diagramas...
+                </output>
+
+                <div id="diagrams-grid"
+                     class="projects-grid"></div>
+
+                <section id="empty-state"
+                         class="empty-state"
+                         hidden>
+
+                    <h3 id="empty-title">
+                        Aún no tienes diagramas
+                    </h3>
+
+                    <p id="empty-description">
+                        Crea un diagrama para comenzar.
+                    </p>
+
+                    <button id="empty-create-button"
+                            class="primary-button"
+                            type="button">
+                        Crear diagrama
+                    </button>
+
+                </section>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <template id="diagram-template">
+
+        <article class="project-card diagram-card">
+
+            <div class="diagram-preview">
+
+                <svg class="use-case-preview"
+                     viewBox="0 0 240 120"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.5"
+                     aria-hidden="true">
+
+                    <circle cx="40" cy="35" r="9"/>
+
+                    <path d="M40 44V72M23 53H57
+                             M40 72L25 94M40 72L55 94"/>
+
+                    <rect x="80" y="10"
+                          width="145" height="100"/>
+
+                    <ellipse cx="153" cy="38"
+                             rx="45" ry="15"/>
+
+                    <ellipse cx="153" cy="82"
+                             rx="45" ry="15"/>
+
+                    <path d="M57 53L108 38M57 53L108 82"/>
+
+                </svg>
+
+                <svg class="sequence-preview"
+                     viewBox="0 0 240 120"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.5"
+                     aria-hidden="true">
+
+                    <rect x="15" y="10"
+                          width="50" height="23"/>
+
+                    <rect x="95" y="10"
+                          width="50" height="23"/>
+
+                    <rect x="175" y="10"
+                          width="50" height="23"/>
+
+                    <path d="M40 33V115M120 33V115M200 33V115"
+                          stroke-dasharray="5 4"/>
+
+                    <path d="M40 49H120L114 45M120 49L114 53"/>
+
+                    <path d="M120 68H200L194 64M200 68L194 72"/>
+
+                    <path d="M200 89H120M120 105H40"
+                          stroke-dasharray="5 4"/>
+
+                    <path d="M126 85L120 89L126 93
+                             M46 101L40 105L46 109"/>
+
+                </svg>
+
+            </div>
+
+            <div class="diagram-card-info">
+
+                <span class="diagram-type"></span>
+
+                <h3 class="diagram-name">Diagrama: </h3>
+
+                <p class="diagram-date"></p>
+
+            </div>
+
+            <footer class="diagram-card-footer">
+
+                <button class="open-project-button"
+                        data-action="open"
+                        type="button"
+                        disabled>
+                    Abrir editor
+                </button>
+
+                <div class="diagram-actions">
+
+                    <button class="secondary-button"
+                            data-action="edit"
+                            type="button">
+                        Renombrar
+                    </button>
+
+                    <button class="secondary-button"
+                            data-action="delete"
+                            type="button">
+                        Eliminar
+                    </button>
+
+                </div>
+
+            </footer>
+
+        </article>
+
+    </template>
+
+    <dialog id="diagram-dialog"
+            class="modal"
+            aria-labelledby="diagram-dialog-title">
+
+        <form id="diagram-form">
+
+            <h2 id="diagram-dialog-title">
+                Nuevo diagrama
+            </h2>
+
+            <p class="modal-description">
+                Define la información del diagrama.
+            </p>
+
+            <div class="form-field">
+
+                <label for="diagram-name">
+                    Nombre del diagrama
+                </label>
+
+                <input type="text"
+                       id="diagram-name"
+                       name="name"
+                       minlength="2"
+                       maxlength="150"
+                       placeholder="Ej. Gestión de usuarios"
+                       required>
+
+            </div>
+
+            <fieldset id="diagram-type-field"
+                      class="type-fieldset">
+
+                <legend>Tipo de diagrama</legend>
+
+                <label class="type-option">
+
+                    <input type="radio"
+                           name="type"
+                           value="use_case"
+                           checked>
+
+                    <span>
+                        <strong>Casos de uso</strong>
+                        <small>
+                            Actores, funcionalidades y relaciones.
+                        </small>
+                    </span>
+
+                </label>
+
+                <label class="type-option">
+
+                    <input type="radio"
+                           name="type"
+                           value="sequence">
+
+                    <span>
+                        <strong>Secuencia</strong>
+                        <small>
+                            Participantes y mensajes ordenados.
+                        </small>
+                    </span>
+
+                </label>
+
+            </fieldset>
+
+            <output id="diagram-form-message"
+                    class="message error"
+                    hidden></output>
+
+            <div class="modal-actions">
+
+                <button id="cancel-diagram-button"
+                        class="secondary-button"
+                        type="button">
+                    Cancelar
+                </button>
+
+                <button id="save-diagram-button"
+                        class="primary-button"
+                        type="submit">
+                    Crear diagrama
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+    <dialog id="delete-dialog"
+            class="modal"
+            aria-labelledby="delete-dialog-title">
+
+        <form id="delete-form">
+
+            <h2 id="delete-dialog-title">
+                Eliminar diagrama
+            </h2>
+
+            <p>
+                ¿Deseas eliminar
+                <strong id="delete-diagram-name"></strong>?
+            </p>
+
+            <p class="delete-warning">
+                Esta acción eliminará permanentemente
+                el diagrama y su contenido.
+            </p>
+
+            <output id="delete-form-message"
+                    class="message error"
+                    hidden></output>
+
+            <div class="modal-actions">
+
+                <button id="cancel-delete-button"
+                        class="secondary-button"
+                        type="button">
+                    Cancelar
+                </button>
+
+                <button id="confirm-delete-button"
+                        class="danger-button"
+                        type="submit">
+                    Eliminar diagrama
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+    <script type="module" src="../js/project.js"></script>
+
+</body>
+</html>

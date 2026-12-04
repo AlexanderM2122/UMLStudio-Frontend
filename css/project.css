@@ -1,0 +1,191 @@
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--secondary);
+}
+
+.breadcrumbs span {
+    overflow-wrap: anywhere;
+}
+
+.diagram-filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.diagram-filters select {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.diagram-filters select:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.diagram-card {
+    gap: 16px;
+}
+
+.diagram-preview {
+    display: grid;
+    place-items: center;
+    min-height: 150px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    color: var(--secondary);
+}
+
+.diagram-preview svg {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+}
+
+.diagram-type {
+    display: inline-block;
+    margin-bottom: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.diagram-type.use-case {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.diagram-type.sequence {
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+
+.diagram-name {
+    margin: 0 0 10px;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.diagram-date {
+    margin: 0;
+    font-size: 12px;
+    color: var(--secondary);
+}
+
+.diagram-card-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.diagram-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.diagram-actions button {
+    flex: 1;
+    font-size: 12px;
+}
+
+.diagram-actions [data-action="delete"] {
+    color: var(--error);
+}
+
+.diagram-card-footer .open-project-button {
+    align-self: flex-start;
+}
+
+.type-fieldset {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 24px;
+    padding: 0;
+    border: none;
+}
+
+.type-fieldset legend {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.type-option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.type-option:has(input:checked) {
+    border-color: var(--primary);
+    background: #eff6ff;
+}
+
+.type-option:focus-within {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.type-option input {
+    accent-color: var(--primary);
+}
+
+.type-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.type-option strong {
+    font-size: 14px;
+}
+
+.type-option small {
+    color: var(--secondary);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.type-option:hover {
+    border-color: var(--primary);
+}
+
+@media (max-width: 768px) {
+    .diagram-filters {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .diagram-filters .search-field {
+        flex: 1 1 200px;
+    }
+
+    .diagram-filters select {
+        flex: 1;
+    }
+}
+
+.diagram-preview .hidden-preview {
+    display: none;
+}
