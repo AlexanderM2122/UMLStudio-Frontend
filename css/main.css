@@ -1,0 +1,89 @@
+:root {
+    --fondo: #f1f5f9;
+    --superficie: #ffffff;
+    --texto: #1e293b;
+    --secundario: #64748b;
+    --primario: #2563eb;
+    --borde: #e2e8f0;
+    --exito: #16a34a;
+    --error: #dc2626;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    font-family: Arial, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+}
+
+.tarjeta {
+    width: 100%;
+    max-width: 480px;
+    padding: 48px;
+    text-align: center;
+    border: 1px solid var(--borde);
+    border-radius: 16px;
+    background: var(--superficie);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 5%);
+}
+
+.etiqueta {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: var(--secundario);
+}
+
+h1 {
+    margin: 16px 0;
+    font-size: 42px;
+    letter-spacing: -2px;
+}
+
+h1 span {
+    color: var(--primario);
+}
+
+.descripcion {
+    color: var(--secundario);
+    line-height: 1.6;
+}
+
+.conexion {
+    margin-top: 30px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--fondo);
+    border-radius: 8px;
+}
+
+#estado {
+    margin: 0;
+    font-size: 13px;
+}
+
+#indicador {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--secundario);
+}
+
+#indicador.conectado {
+    background: var(--exito);
+}
+
+#indicador.error {
+    background: var(--error);
+}
