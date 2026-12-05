@@ -33,6 +33,11 @@ import {
     validateExecutionProperties
 } from './validators/message.validator.js';
 
+import {
+    SaveManager,
+    SAVE_STATES
+} from './editor/persistence/save-manager.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -132,6 +137,12 @@ const elements = {
 
     fragmentSecondGuardField:
         document.getElementById('fragment-second-guard-field'),
+
+    saveButton:
+        document.getElementById('save-button'),
+
+    saveStatus:
+        document.getElementById('save-status'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -178,8 +189,7 @@ const MAX_ID = 2147483647;
 let workspace = null;
 let controller = null;
 let selectedElement = null;
-let initialContent = '';
-let hasUnsavedChanges = false;
+let saveManager = null;
 
 function getDiagramId() {
     const params = new URLSearchParams(
@@ -468,19 +478,21 @@ function updateHistory(state) {
 }
 
 function updateContent(content) {
-    hasUnsavedChanges =
-        JSON.stringify(content) !== initialContent;
+    saveManager?.updateContent(content);
 
     clearPaletteSelection();
 
     elements.activeToolLabel.textContent =
-        hasUnsavedChanges
-            ? 'Cambios sin guardar'
-            : 'Herramienta: Selección';
+        'Herramienta: Selección';
 }
 
 function handleBeforeUnload(event) {
-    if (!hasUnsavedChanges && !controller?.dragState) {
+    const hasPendingChanges =
+        saveManager?.hasChanges() ||
+        saveManager?.isSaving ||
+        controller?.dragState;
+
+    if (!hasPendingChanges) {
         return;
     }
 
@@ -675,6 +687,75 @@ function showExecutionProperties(item) {
     }
 }
 
+function updateSaveState(status) {
+    const messages = {
+        [SAVE_STATES.SAVED]:
+            'Guardado',
+
+        [SAVE_STATES.MODIFIED]:
+            'Cambios sin guardar',
+
+        [SAVE_STATES.SAVING]:
+            'Guardando...',
+
+        [SAVE_STATES.CONFLICT]:
+            'Conflicto de versiones. No se sobrescribieron los cambios.',
+
+        [SAVE_STATES.ERROR]:
+            'No fue posible guardar.',
+
+        [SAVE_STATES.UNAUTHORIZED]:
+            'Sesión expirada. Inicia sesión nuevamente.'
+    };
+
+    elements.saveStatus.textContent =
+        messages[status.state];
+
+    elements.saveStatus.dataset.state =
+        status.state;
+
+    elements.saveButton.disabled =
+        !status.canSave;
+
+    elements.saveButton.textContent =
+        getSaveButtonLabel(status.state);
+}
+
+function getSaveButtonLabel(state) {
+    switch (state) {
+        case SAVE_STATES.SAVING:
+            return 'Guardando...';
+
+        case SAVE_STATES.ERROR:
+            return 'Reintentar';
+
+        default:
+            return 'Guardar';
+    }
+}
+
+async function handleSave() {
+    if (!saveManager || controller?.dragState) {
+        return;
+    }
+
+    await saveManager.save();
+}
+
+function handleSaveShortcut(event) {
+    const isSaveShortcut =
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 's';
+
+    if (!isSaveShortcut) {
+        return;
+    }
+
+    event.preventDefault();
+
+    void handleSave();
+}
+
 function bindEvents() {
     elements.selectTool.addEventListener(
         'click',
@@ -699,6 +780,11 @@ function bindEvents() {
     elements.resetZoom.addEventListener(
         'click',
         () => workspace.viewport.reset()
+    );
+
+    elements.saveButton.addEventListener(
+        'click',
+        handleSave
     );
 
     elements.messagePropertiesForm.addEventListener(
@@ -791,6 +877,11 @@ function bindEvents() {
         syncPlacementState
     );
 
+    document.addEventListener(
+        'keydown',
+        handleSaveShortcut
+    );
+
     window.addEventListener(
         'beforeunload',
         handleBeforeUnload
@@ -834,15 +925,23 @@ async function initialize() {
             }
         );
 
-        initialContent = JSON.stringify(
-            controller.getContent()
+        saveManager = new SaveManager(
+            {
+                ...diagram,
+                content: controller.getContent()
+            },
+            updateSaveState
         );
+
+        saveManager.notify(SAVE_STATES.SAVED);
 
         bindEvents();
 
         workspace.setTool(TOOLS.SELECT);
 
     } catch (error) {
+        console.error('Error al inicializar el editor:', error);
+        
         if (error.status === 401) {
             window.location.replace('../index.html');
             return;

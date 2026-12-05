@@ -505,3 +505,28 @@ a:focus-visible {
     font: inherit;
     color: inherit;
 }
+
+/* Estado del almacenamiento del diagrama */
+
+.save-status {
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.save-status[data-state="saved"] {
+    color: #15803d;
+}
+
+.save-status[data-state="modified"] {
+    color: #a16207;
+}
+
+.save-status[data-state="saving"] {
+    color: #2563eb;
+}
+
+.save-status[data-state="conflict"],
+.save-status[data-state="error"],
+.save-status[data-state="unauthorized"] {
+    color: #b91c1c;
+}

@@ -43,15 +43,22 @@
 
         <div class="header-actions">
 
+            <output id="save-status"
+                    class="save-status"
+                    data-state="saved"
+                    aria-live="polite">
+                Guardado
+            </output>
+
             <button class="editor-button"
                     type="button"
                     disabled>
                 Exportar
             </button>
 
-            <button class="primary-button"
-                    type="button"
-                    disabled>
+            <button id="save-button"
+                    class="primary-button"
+                    type="button">
                 Guardar
             </button>
 

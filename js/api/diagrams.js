@@ -27,3 +27,10 @@ export function deleteDiagram(id) {
         method: 'DELETE'
     });
 }
+
+export function saveDiagramContent(id, data) {
+    return apiRequest(`/diagrams/${id}/content`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    });
+}
