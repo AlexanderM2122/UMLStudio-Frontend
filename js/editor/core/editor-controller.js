@@ -5,6 +5,10 @@ import { ElementFactory } from './element-factory.js';
 import { TOOLS } from './workspace.js';
 import { calculateResize } from './resize-manager.js';
 import { LIMITS } from '../../validators/element.validator.js';
+import {
+    isRelationshipType,
+    validateRelationship
+} from '../use-case/relationship-rules.js';
 
 export class EditorController {
     constructor(workspace, diagram, callbacks = {}) {
@@ -22,12 +26,18 @@ export class EditorController {
             onSelectionChange: () => {},
             onHistoryChange: () => {},
             onContentChange: () => {},
+            onRelationshipSelectionChange: () => {},
+            onEditorMessage: () => {},
             ...callbacks
         };
 
         this.selectedId = null;
         this.pendingElementType = null;
         this.dragState = null;
+
+        this.selectedRelationshipId = null;
+        this.pendingRelationshipType = null;
+        this.relationshipSourceId = null;
 
         this.bindEvents();
         this.refresh();
@@ -36,11 +46,18 @@ export class EditorController {
     refresh() {
         this.renderer.render(
             this.model,
-            this.selectedId
+            this.selectedId,
+            this.selectedRelationshipId
         );
 
         this.callbacks.onSelectionChange(
             this.model.getElement(this.selectedId)
+        );
+
+        this.callbacks.onRelationshipSelectionChange(
+            this.model.getRelationship(
+                this.selectedRelationshipId
+            )
         );
 
         this.callbacks.onHistoryChange({
@@ -60,6 +77,8 @@ export class EditorController {
     }
 
     selectElement(id) {
+        this.selectedRelationshipId = null;
+
         this.selectedId = this.model.getElement(id)
             ? id
             : null;
@@ -67,11 +86,25 @@ export class EditorController {
         this.refresh();
     }
 
+    selectRelationship(id) {
+        this.selectedId = null;
+
+        this.selectedRelationshipId =
+            this.model.getRelationship(id)
+                ? id
+                : null;
+
+        this.refresh();
+    }
+
     cancelPlacement() {
         this.pendingElementType = null;
+        this.pendingRelationshipType = null;
+        this.relationshipSourceId = null;
 
         this.workspace.svg.classList.remove(
-            'is-placing'
+            'is-placing',
+            'is-connecting'
         );
     }
 
@@ -85,12 +118,116 @@ export class EditorController {
             return;
         }
 
+        this.cancelPlacement();
         this.workspace.setTool(TOOLS.SELECT);
 
         this.pendingElementType = type;
 
         this.workspace.svg.classList.add(
             'is-placing'
+        );
+    }
+
+    prepareRelationship(type) {
+        if (
+            this.diagramType !== 'use_case' ||
+            !isRelationshipType(type)
+        ) {
+            return;
+        }
+
+        this.cancelPlacement();
+        this.selectElement(null);
+
+        this.workspace.setTool(TOOLS.SELECT);
+
+        this.pendingRelationshipType = type;
+
+        this.workspace.svg.classList.add('is-connecting');
+
+        this.callbacks.onEditorMessage(
+            'Selecciona el elemento de origen.'
+        );
+    }
+
+    handleRelationshipPlacement(event) {
+        const group = event.target.closest(
+            '[data-element-id]'
+        );
+
+        if (!group) {
+            return;
+        }
+
+        const element = this.model.getElement(
+            group.dataset.elementId
+        );
+
+        if (!element) {
+            return;
+        }
+
+        if (element.type === 'system_boundary') {
+            this.callbacks.onEditorMessage(
+                'Selecciona un elemento compatible.'
+            );
+
+            return;
+        }
+
+        if (this.relationshipSourceId === null) {
+            this.relationshipSourceId = element.id;
+
+            this.selectElement(element.id);
+
+            this.callbacks.onEditorMessage(
+                'Selecciona el elemento de destino.'
+            );
+
+            return;
+        }
+
+        this.createRelationship(element.id);
+    }
+
+    createRelationship(targetId) {
+        const type = this.pendingRelationshipType;
+        const sourceId = this.relationshipSourceId;
+
+        if (
+            !validateRelationship(
+                this.model,
+                type,
+                sourceId,
+                targetId
+            )
+        ) {
+            this.callbacks.onEditorMessage(
+                'No es posible establecer esta relación.'
+            );
+
+            return;
+        }
+
+        const relationship = {
+            id: crypto.randomUUID(),
+            type,
+            sourceId,
+            targetId
+        };
+
+        if (!this.model.addRelationship(relationship)) {
+            return;
+        }
+
+        this.selectedId = null;
+        this.selectedRelationshipId = relationship.id;
+
+        this.cancelPlacement();
+        this.commit();
+
+        this.callbacks.onEditorMessage(
+            'Relación creada correctamente.'
         );
     }
 
@@ -107,6 +244,7 @@ export class EditorController {
         }
 
         this.model.addElement(element);
+        this.selectedRelationshipId = null;
 
         this.selectedId = element.id;
 
@@ -115,12 +253,30 @@ export class EditorController {
     }
 
     deleteSelected() {
-        if (!this.selectedId || this.dragState) {
+        if (this.dragState) {
             return;
         }
 
-        if (this.model.removeElement(this.selectedId)) {
+        if (this.selectedRelationshipId) {
+            const removed = this.model.removeRelationship(
+                this.selectedRelationshipId
+            );
+
+            if (removed) {
+                this.selectedRelationshipId = null;
+                this.cancelPlacement();
+                this.commit();
+            }
+
+            return;
+        }
+
+        if (
+            this.selectedId &&
+            this.model.removeElement(this.selectedId)
+        ) {
             this.selectedId = null;
+            this.cancelPlacement();
             this.commit();
         }
     }
@@ -149,6 +305,14 @@ export class EditorController {
 
         if (!this.model.getElement(this.selectedId)) {
             this.selectedId = null;
+        }
+
+        if (
+            !this.model.getRelationship(
+                this.selectedRelationshipId
+            )
+        ) {
+            this.selectedRelationshipId = null;
         }
 
         this.refresh();
@@ -200,6 +364,14 @@ export class EditorController {
             return;
         }
 
+        if (this.pendingRelationshipType) {
+            event.preventDefault();
+
+            this.handleRelationshipPlacement(event);
+
+            return;
+        }
+
         if (this.pendingElementType) {
             this.addElement(this.pendingElementType, point);
             return;
@@ -215,6 +387,20 @@ export class EditorController {
                 point,
                 resizeHandle.dataset.resizeHandle
             );
+
+            return;
+        }
+
+        const relationshipGroup = event.target.closest(
+            '[data-relationship-id]'
+        );
+
+        if (relationshipGroup) {
+            this.selectRelationship(
+                relationshipGroup.dataset.relationshipId
+            );
+
+            event.preventDefault();
 
             return;
         }

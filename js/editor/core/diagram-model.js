@@ -92,4 +92,38 @@ export class DiagramModel {
             relationships: this.relationships
         });
     }
+
+    getRelationship(id) {
+        return this.relationships.find(
+            relationship => relationship.id === id
+        ) ?? null;
+    }
+
+    addRelationship(relationship) {
+        if (
+            this.getRelationship(relationship.id) ||
+            !this.getElement(relationship.sourceId) ||
+            !this.getElement(relationship.targetId)
+        ) {
+            return false;
+        }
+
+        this.relationships.push(
+            structuredClone(relationship)
+        );
+
+        return true;
+    }
+
+    removeRelationship(id) {
+        if (!this.getRelationship(id)) {
+            return false;
+        }
+
+        this.relationships = this.relationships.filter(
+            relationship => relationship.id !== id
+        );
+
+        return true;
+    }
 }

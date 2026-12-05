@@ -415,3 +415,26 @@ a:focus-visible {
     padding: 0;
     accent-color: var(--primary);
 }
+
+/* Relaciones UML */
+
+#diagram-svg[data-tool="select"] .uml-relationship {
+    cursor: pointer;
+}
+
+#diagram-svg.is-connecting,
+#diagram-svg.is-connecting .uml-element {
+    cursor: crosshair;
+}
+
+#diagram-svg.is-connecting .resize-handle {
+    pointer-events: none;
+}
+
+#diagram-svg[data-tool="pan"] .uml-relationship {
+    cursor: grab;
+}
+
+#diagram-svg.is-panning .uml-relationship {
+    cursor: grabbing;
+}

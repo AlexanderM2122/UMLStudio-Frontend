@@ -11,6 +11,9 @@ import { EditorController }
 import { validateElementProperties }
     from './validators/element.validator.js';
 
+import { isRelationshipType }
+    from './editor/use-case/relationship-rules.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -65,14 +68,10 @@ const PALETTES = Object.freeze({
         { type: 'actor', label: 'Actor' },
         { type: 'use_case', label: 'Caso de uso' },
         { type: 'system_boundary', label: 'Límite del sistema' },
-        { type: 'association', label: 'Asociación', disabled: true },
-        { type: 'include', label: 'Inclusión', disabled: true },
-        { type: 'extend', label: 'Extensión', disabled: true },
-        {
-            type: 'generalization',
-            label: 'Generalización',
-            disabled: true
-        }
+        { type: 'association', label: 'Asociación' },
+        { type: 'include', label: 'Inclusión' },
+        { type: 'extend', label: 'Extensión' },
+        { type: 'generalization', label: 'Generalización' }
     ],
 
     sequence: [
@@ -193,7 +192,8 @@ function updateViewport(state) {
     if (controller) {
         controller.renderer.render(
             controller.model,
-            controller.selectedId
+            controller.selectedId,
+            controller.selectedRelationshipId
         );
     }
 }
@@ -348,18 +348,22 @@ function handlePaletteClick(event) {
         return;
     }
 
-    controller.prepareElement(
-        button.dataset.elementType
-    );
+    const type = button.dataset.elementType;
 
     clearPaletteSelection();
+
+    if (isRelationshipType(type)) {
+        controller.prepareRelationship(type);
+    } else {
+        controller.prepareElement(type);
+
+        elements.activeToolLabel.textContent =
+            `Colocar: ${button.textContent}`;
+    }
 
     button.classList.add('active');
 
     button.setAttribute('aria-pressed', 'true');
-
-    elements.activeToolLabel.textContent =
-        `Colocar: ${button.textContent}`;
 }
 
 function changeTool(tool) {
@@ -370,9 +374,42 @@ function changeTool(tool) {
 }
 
 function syncPlacementState() {
-    if (!controller.pendingElementType) {
+    if (
+        !controller.pendingElementType &&
+        !controller.pendingRelationshipType
+    ) {
         clearPaletteSelection();
     }
+}
+
+function updateRelationshipSelection(relationship) {
+    const emptyMessage =
+        elements.propertiesEmpty.querySelector('p');
+
+    if (!relationship) {
+        emptyMessage.textContent =
+            'Ningún elemento seleccionado.';
+
+        return;
+    }
+
+    const labels = {
+        association: 'Asociación',
+        include: 'Inclusión',
+        extend: 'Extensión',
+        generalization: 'Generalización'
+    };
+
+    elements.propertiesForm.hidden = true;
+    elements.propertiesEmpty.hidden = false;
+    elements.deleteButton.disabled = false;
+
+    emptyMessage.textContent =
+        `Relación seleccionada: ${labels[relationship.type]}`;
+}
+
+function showEditorMessage(message) {
+    elements.activeToolLabel.textContent = message;
 }
 
 function bindEvents() {
@@ -491,7 +528,10 @@ async function initialize() {
             {
                 onSelectionChange: updateProperties,
                 onHistoryChange: updateHistory,
-                onContentChange: updateContent
+                onContentChange: updateContent,
+                onRelationshipSelectionChange:
+                    updateRelationshipSelection,
+                onEditorMessage: showEditorMessage
             }
         );
 

@@ -11,6 +11,9 @@ import {
     renderActorLifeline
 } from '../sequence/elements.js';
 
+import { renderRelationship }
+    from '../use-case/relationships.js';
+
 const RENDERERS = new Map([
     ['actor', renderActor],
     ['use_case', renderUseCase],
@@ -24,13 +27,26 @@ export class DiagramRenderer {
         this.workspace = workspace;
     }
 
-    render(model, selectedId = null) {
+    render(
+        model,
+        selectedId = null,
+        selectedRelationshipId = null
+    ) {
         this.workspace.backgroundLayer.replaceChildren();
+        this.workspace.relationshipLayer.replaceChildren();
         this.workspace.elementLayer.replaceChildren();
         this.workspace.overlayLayer.replaceChildren();
 
         for (const element of model.getElements()) {
             this.renderElement(element);
+        }
+
+        for (const relationship of model.getRelationships()) {
+            this.renderConnection(
+                model,
+                relationship,
+                selectedRelationshipId
+            );
         }
 
         const selected = model.getElement(selectedId);
@@ -137,5 +153,32 @@ export class DiagramRenderer {
 
             this.workspace.overlayLayer.append(rectangle);
         }
+    }
+
+    renderConnection(
+        model,
+        relationship,
+        selectedRelationshipId
+    ) {
+        const source = model.getElement(
+            relationship.sourceId
+        );
+
+        const target = model.getElement(
+            relationship.targetId
+        );
+
+        if (!source || !target) {
+            return;
+        }
+
+        const group = renderRelationship(
+            relationship,
+            source,
+            target,
+            relationship.id === selectedRelationshipId
+        );
+
+        this.workspace.relationshipLayer.append(group);
     }
 }
