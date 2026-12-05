@@ -1,3 +1,4 @@
+import { downloadDraft } from './draft-exporter.js';
 const RECOVERY_ACTIONS = Object.freeze({
     RECOVER: 'recover',
     DISCARD: 'discard',
@@ -28,7 +29,10 @@ function getDialogElements() {
 
         recoverButton: document.getElementById(
             'recover-draft-button'
-        )
+        ),
+
+        downloadButton:
+            document.getElementById('download-draft-button'),
     };
 }
 
@@ -63,6 +67,10 @@ function showRecoveryDialog(draft, version) {
             () => resolve(elements.dialog.returnValue),
             { once: true }
         );
+
+        elements.downloadButton.onclick = () => {
+            downloadDraft(draft);
+        };
 
         elements.dialog.showModal();
     });

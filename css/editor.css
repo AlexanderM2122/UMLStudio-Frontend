@@ -604,3 +604,7 @@ a:focus-visible {
     gap: 8px;
     margin-top: 20px;
 }
+
+.save-status[data-state="offline"] {
+    color: #fcd34d;
+}

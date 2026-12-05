@@ -48,6 +48,9 @@ import {
 import { recoverPendingDraft }
     from './editor/persistence/draft-recovery.js';
 
+import { SyncManager }
+    from './editor/persistence/sync-manager.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -204,6 +207,7 @@ let controller = null;
 let selectedElement = null;
 let saveManager = null;
 let draftManager = null;
+let syncManager = null;
 
 function getDiagramId() {
     const params = new URLSearchParams(
@@ -719,7 +723,10 @@ function updateSaveState(status) {
             'No fue posible guardar.',
 
         [SAVE_STATES.UNAUTHORIZED]:
-            'Sesión expirada. Inicia sesión nuevamente.'
+            'Sesión expirada. Inicia sesión nuevamente.',
+
+        [SAVE_STATES.OFFLINE]:
+            'Sin conexión. Cambios pendientes de sincronizar.',
     };
 
     elements.saveStatus.textContent =
@@ -769,6 +776,9 @@ function getSaveButtonLabel(state) {
 
         case SAVE_STATES.ERROR:
             return 'Reintentar';
+
+        case SAVE_STATES.OFFLINE:
+            return 'Sincronizar';
 
         default:
             return 'Guardar';
@@ -913,6 +923,16 @@ function bindEvents() {
         syncPlacementState
     );
 
+    elements.svg.addEventListener(
+        'pointerup',
+        () => syncManager?.retryPendingSave()
+    );
+
+    elements.svg.addEventListener(
+        'pointercancel',
+        () => syncManager?.retryPendingSave()
+    );
+
     document.addEventListener(
         'keydown',
         syncPlacementState
@@ -1001,6 +1021,13 @@ async function initialize() {
         saveManager.updateContent(
             controller.getContent()
         );
+
+        syncManager = new SyncManager(
+            saveManager,
+            () => !controller.dragState
+        );
+
+        syncManager.bindEvents();
 
         bindEvents();
 

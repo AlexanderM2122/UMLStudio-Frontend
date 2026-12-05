@@ -7,7 +7,8 @@ export const SAVE_STATES = Object.freeze({
     SAVING: 'saving',
     CONFLICT: 'conflict',
     ERROR: 'error',
-    UNAUTHORIZED: 'unauthorized'
+    UNAUTHORIZED: 'unauthorized',
+    OFFLINE: 'offline',
 });
 
 export class SaveManager {
@@ -24,6 +25,9 @@ export class SaveManager {
         this.onStateChange = onStateChange;
         this.state = SAVE_STATES.SAVED;
 
+        this.pendingSync = false;
+        this.isUnauthorized = false;
+
         this.draftManager = draftManager;
     }
 
@@ -34,8 +38,11 @@ export class SaveManager {
     canSave() {
         return this.hasChanges() &&
             !this.isSaving &&
-            !this.hasConflict;
+            !this.hasConflict &&
+            !this.isUnauthorized;
     }
+
+    
 
     syncDraft() {
         this.draftManager?.sync(
@@ -60,34 +67,53 @@ export class SaveManager {
     updateContent(content) {
         this.currentContent = JSON.stringify(content);
 
-        this.syncDraft();
-
-        if (this.isSaving) {
-            this.notify(SAVE_STATES.SAVING);
-            return;
+        if (!this.hasChanges()) {
+            this.pendingSync = false;
         }
 
+        this.syncDraft();
+        this.notify(this.getCurrentState());
+    }
+
+    getCurrentState() {
         if (this.isSaving) {
-            this.notify(SAVE_STATES.SAVING);
-            return;
+            return SAVE_STATES.SAVING;
         }
 
         if (this.hasConflict) {
-            this.notify(SAVE_STATES.CONFLICT);
-            return;
+            return SAVE_STATES.CONFLICT;
         }
 
-        this.notify(
-            this.hasChanges()
-                ? SAVE_STATES.MODIFIED
-                : SAVE_STATES.SAVED
-        );
+        if (this.isUnauthorized) {
+            return SAVE_STATES.UNAUTHORIZED;
+        }
+
+        if (!this.hasChanges()) {
+            return SAVE_STATES.SAVED;
+        }
+
+        if (this.pendingSync || !navigator.onLine) {
+            return SAVE_STATES.OFFLINE;
+        }
+
+        return SAVE_STATES.MODIFIED;
     }
 
     async save() {
         if (!this.canSave()) {
             return false;
         }
+
+        if (!navigator.onLine) {
+            this.pendingSync = true;
+
+            this.syncDraft();
+            this.notify(SAVE_STATES.OFFLINE);
+
+            return false;
+        }
+
+        this.pendingSync = false;
 
         const snapshot = this.currentContent;
 
@@ -128,6 +154,8 @@ export class SaveManager {
     }
 
     handleSaveError(error) {
+        this.pendingSync = false;
+
         switch (error.status) {
             case 409:
                 this.hasConflict = true;
@@ -135,11 +163,27 @@ export class SaveManager {
                 break;
 
             case 401:
+                this.isUnauthorized = true;
                 this.notify(SAVE_STATES.UNAUTHORIZED);
                 break;
 
             default:
-                this.notify(SAVE_STATES.ERROR);
+                this.handleConnectionError(error);
         }
+    }
+
+    handleConnectionError(error) {
+        const isConnectionError =
+            !navigator.onLine ||
+            error instanceof TypeError;
+
+        if (isConnectionError && this.hasChanges()) {
+            this.pendingSync = true;
+            this.notify(SAVE_STATES.OFFLINE);
+
+            return;
+        }
+
+        this.notify(SAVE_STATES.ERROR);
     }
 }
