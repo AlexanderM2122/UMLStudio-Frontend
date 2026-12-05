@@ -500,6 +500,12 @@ function handleDiagramAction(event) {
             openDeleteDialog(diagram);
             break;
 
+        case 'open':
+            window.location.assign(
+                `./editor.html?id=${encodeURIComponent(diagram.id)}`
+            );
+            break;
+
         default:
             break;
     }

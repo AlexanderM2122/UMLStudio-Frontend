@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Editor | UMLStudio</title>
+
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/editor.css">
+</head>
+
+<body class="editor-body">
+
+    <header class="editor-header">
+
+        <div class="editor-navigation">
+
+            <a class="editor-brand"
+               href="./dashboard.html">
+                UMLStudio<span>.</span>
+            </a>
+
+            <span class="header-divider"
+                  aria-hidden="true"></span>
+
+            <a id="back-link"
+               class="back-link"
+               href="./dashboard.html">
+                Volver
+            </a>
+
+        </div>
+
+        <div class="diagram-information">
+
+            <h1 id="diagram-title">Editor UML</h1>
+
+            <span id="diagram-type"></span>
+
+        </div>
+
+        <div class="header-actions">
+
+            <button class="editor-button"
+                    type="button"
+                    disabled>
+                Exportar
+            </button>
+
+            <button class="primary-button"
+                    type="button"
+                    disabled>
+                Guardar
+            </button>
+
+        </div>
+
+    </header>
+
+    <output id="editor-status" class="editor-status">
+        Cargando diagrama...
+    </output>
+
+    <main id="editor-shell"
+          class="editor-shell"
+          hidden>
+
+        <div class="editor-toolbar"
+             aria-label="Herramientas de edición">
+
+            <div class="toolbar-group">
+
+                <button id="select-tool"
+                        class="tool-button active"
+                        type="button"
+                        aria-pressed="true">
+                    Seleccionar
+                </button>
+
+                <button id="pan-tool"
+                        class="tool-button"
+                        type="button"
+                        aria-pressed="false">
+                    Desplazar
+                </button>
+
+            </div>
+
+            <div class="toolbar-group">
+
+                <button class="tool-button"
+                        type="button"
+                        disabled>
+                    Deshacer
+                </button>
+
+                <button class="tool-button"
+                        type="button"
+                        disabled>
+                    Rehacer
+                </button>
+
+                <button class="tool-button"
+                        type="button"
+                        disabled>
+                    Eliminar
+                </button>
+
+            </div>
+
+            <div class="toolbar-group">
+
+                <button id="zoom-out"
+                        class="tool-button"
+                        type="button"
+                        aria-label="Reducir zoom">
+                    -
+                </button>
+
+                <button id="reset-zoom"
+                        class="tool-button zoom-value"
+                        type="button"
+                        aria-label="Restablecer vista">
+                    100%
+                </button>
+
+                <button id="zoom-in"
+                        class="tool-button"
+                        type="button"
+                        aria-label="Aumentar zoom">
+                    +
+                </button>
+
+            </div>
+
+            <div class="toolbar-group">
+
+                <button id="toggle-grid"
+                        class="tool-button active"
+                        type="button"
+                        aria-pressed="true">
+                    Cuadrícula
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="editor-layout">
+
+            <aside class="elements-panel" aria-label="Panel de Elementos UML">
+
+                <h2>Elementos UML</h2>
+
+                <p class="panel-description">
+                    Elementos del diagrama seleccionado.
+                </p>
+
+                <div id="elements-palette"
+                     class="elements-palette"></div>
+
+                <p class="panel-note">
+                    La creación de figuras se habilitará
+                    en la siguiente etapa.
+                </p>
+
+            </aside>
+
+            <section class="drawing-area"
+                     aria-label="Área de trabajo">
+
+                <svg id="diagram-svg"
+                     xmlns="http://www.w3.org/2000/svg"
+                     data-tool="select"
+                     aria-label="Área de dibujo UML">
+                </svg>
+
+            </section>
+
+            <aside class="properties-panel" aria-label="Panel de propiedades de elementos">
+
+                <h2>Propiedades</h2>
+
+                <div class="properties-empty">
+
+                    <p>Ningún elemento seleccionado.</p>
+
+                    <small>
+                        Las propiedades de los elementos
+                        aparecerán en este panel.
+                    </small>
+
+                </div>
+
+            </aside>
+
+        </div>
+
+        <footer class="editor-footer">
+
+            <span id="coordinates">
+                X: 0 · Y: 0
+            </span>
+
+            <span id="active-tool-label">
+                Herramienta: Selección
+            </span>
+
+            <span id="zoom-status">
+                Zoom: 100%
+            </span>
+
+        </footer>
+
+    </main>
+
+    <script type="module"
+            src="../js/editor.js"></script>
+
+</body>
+</html>
