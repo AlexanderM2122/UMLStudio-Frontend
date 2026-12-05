@@ -448,3 +448,21 @@ a:focus-visible {
     color: var(--secondary);
     cursor: default;
 }
+
+/* Especificaciones de ejecución */
+
+#diagram-svg[data-tool="select"] .uml-execution {
+    cursor: pointer;
+}
+
+#diagram-svg.is-connecting .uml-execution {
+    cursor: crosshair;
+}
+
+#diagram-svg[data-tool="pan"] .uml-execution {
+    cursor: grab;
+}
+
+#diagram-svg.is-panning .uml-execution {
+    cursor: grabbing;
+}

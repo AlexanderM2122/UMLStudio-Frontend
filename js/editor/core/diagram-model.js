@@ -75,12 +75,17 @@ export class DiagramModel {
             return false;
         }
 
-        const { name, y } = changes;
+        const allowedProperties = [
+            'name',
+            'y',
+            'height'
+        ];
 
-        Object.assign(relationship, {
-            name: name ?? relationship.name,
-            y: y ?? relationship.y
-        });
+        for (const property of allowedProperties) {
+            if (Object.hasOwn(changes, property)) {
+                relationship[property] = changes[property];
+            }
+        }
 
         return true;
     }

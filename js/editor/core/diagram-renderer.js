@@ -17,8 +17,15 @@ import { renderRelationship }
 import { renderMessage }
     from '../sequence/messages.js';
 
-import { isMessageType, isLifeline }
-    from '../sequence/sequence-rules.js';
+import { renderExecution }
+    from '../sequence/executions.js';
+
+import {
+    isMessageType,
+    isLifeline,
+    isExecutionType,
+    getLifelineEnd
+} from '../sequence/sequence-rules.js';
 
 const RENDERERS = new Map([
     ['actor', renderActor],
@@ -59,10 +66,29 @@ export class DiagramRenderer {
         this.workspace.overlayLayer.replaceChildren();
 
         for (const element of model.getElements()) {
-            this.renderElement(element);
+            if (isLifeline(element)) {
+                this.renderElement({
+                    ...element,
+                    height: getLifelineEnd(model, element) - element.y
+                });
+            } else {
+                this.renderElement(element);
+            }
         }
 
-        for (const relationship of model.getRelationships()) {
+        const relationships = model.getRelationships();
+
+        const orderedRelationships = [
+            ...relationships.filter(item =>
+                isExecutionType(item.type)
+            ),
+
+            ...relationships.filter(item =>
+                !isExecutionType(item.type)
+            )
+        ];
+
+        for (const relationship of orderedRelationships) {
             this.renderConnection(
                 model,
                 relationship,
@@ -214,19 +240,30 @@ export class DiagramRenderer {
         const isSelected =
             relationship.id === selectedRelationshipId;
 
-        const group = isMessageType(relationship.type)
-            ? renderMessage(
+        let group;
+
+        if (isMessageType(relationship.type)) {
+            group = renderMessage(
                 relationship,
                 source,
                 target,
+                isSelected,
+                model
+            );
+        } else if (isExecutionType(relationship.type)) {
+            group = renderExecution(
+                relationship,
+                source,
                 isSelected
-            )
-            : renderRelationship(
+            );
+        } else {
+            group = renderRelationship(
                 relationship,
                 source,
                 target,
                 isSelected
             );
+        }
 
         this.workspace.relationshipLayer.append(group);
     }

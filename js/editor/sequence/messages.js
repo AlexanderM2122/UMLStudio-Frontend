@@ -3,7 +3,9 @@ import { createSvgElement }
 
 import {
     getLifelineX,
-    MESSAGE_TYPES
+    getMessageAnchor,
+    MESSAGE_TYPES,
+    SEQUENCE_LIMITS
 } from './sequence-rules.js';
 
 const STYLE = Object.freeze({
@@ -72,14 +74,94 @@ function createHitArea(message, startX, endX) {
     });
 }
 
+function renderSelfMessage(
+    message,
+    startX,
+    endX,
+    color,
+    group
+) {
+    const width = 70;
+    const height = SEQUENCE_LIMITS.SELF_MESSAGE_HEIGHT;
+
+    const startY = message.y;
+    const endY = startY + height;
+
+    const outerX = Math.max(startX, endX) + width;
+
+    const path = [
+        `M ${startX} ${startY}`,
+        `H ${outerX}`,
+        `V ${endY}`,
+        `H ${endX}`
+    ].join(' ');
+
+    const line = createSvgElement('path', {
+        d: path,
+        fill: 'none',
+        stroke: color,
+        'stroke-width': STYLE.STROKE_WIDTH
+    });
+
+    const arrow = createSvgElement('polygon', {
+        points: [
+            `${endX},${endY}`,
+            `${endX + 12},${endY - 6}`,
+            `${endX + 12},${endY + 6}`
+        ].join(' '),
+
+        fill: color,
+        stroke: color
+    });
+
+    const label = createMessageLabel(
+        message,
+        startX,
+        outerX,
+        color
+    );
+
+    const hitArea = createSvgElement('path', {
+        d: path,
+        fill: 'none',
+        stroke: 'transparent',
+        'stroke-width': 14,
+        'pointer-events': 'stroke',
+        'vector-effect': 'non-scaling-stroke'
+    });
+
+    group.append(line, arrow, label, hitArea);
+}
+
 export function renderMessage(
     message,
     source,
     target,
-    isSelected
+    isSelected,
+    model
 ) {
-    const startX = getLifelineX(source);
-    const endX = getLifelineX(target);
+    const isSelf = message.type === MESSAGE_TYPES.SELF;
+
+    const direction = getLifelineX(target) >=
+        getLifelineX(source) ? 1 : -1;
+
+    const startX = getMessageAnchor(
+        model,
+        source,
+        message.y,
+        direction
+    );
+
+    const endY = isSelf
+        ? message.y + SEQUENCE_LIMITS.SELF_MESSAGE_HEIGHT
+        : message.y;
+
+    const endX = getMessageAnchor(
+        model,
+        target,
+        endY,
+        isSelf ? 1 : -direction
+    );
 
     const color = isSelected
         ? STYLE.SELECTED_STROKE
@@ -90,6 +172,18 @@ export function renderMessage(
         'data-relationship-id': message.id
     });
 
+    if (isSelf) {
+        renderSelfMessage(
+            message,
+            startX,
+            endX,
+            color,
+            group
+        );
+
+        return group;
+    }
+
     const line = createSvgElement('line', {
         x1: startX,
         y1: message.y,
@@ -97,7 +191,6 @@ export function renderMessage(
         y2: message.y,
         stroke: color,
         'stroke-width': STYLE.STROKE_WIDTH,
-
         'stroke-dasharray':
             message.type === MESSAGE_TYPES.REPLY
                 ? '7 5'

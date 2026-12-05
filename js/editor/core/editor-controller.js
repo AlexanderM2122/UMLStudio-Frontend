@@ -16,7 +16,14 @@ import {
     getLifelineStart,
     constrainLifeline,
     validateMessage,
-    MESSAGE_TYPES
+    MESSAGE_TYPES,
+    EXECUTION_TYPES,
+    SEQUENCE_LIMITS,
+    isExecutionType,
+    validateExecution,
+    getLifelineEnd,
+    getDefaultMessageName,
+    findLifelineAtPoint
 } from '../sequence/sequence-rules.js';
 
 export class EditorController {
@@ -268,49 +275,57 @@ export class EditorController {
     }
 
     handleMessagePlacement(event, point) {
-        const group = event.target.closest(
-            '[data-element-id]'
-        );
-
-        if (!group) {
-            return;
-        }
-
-        const element = this.model.getElement(
-            group.dataset.elementId
+        const element = this.getInteractionElement(
+            event,
+            point
         );
 
         if (!isLifeline(element)) {
-            return;
-        }
-
-        if (this.relationshipSourceId === null) {
-            const y = Math.round(point.y);
-
-            if (
-                y < getLifelineStart(element) + 20 ||
-                y > element.y + element.height - 20
-            ) {
-                this.callbacks.onEditorMessage(
-                    'Selecciona una posición sobre la línea de vida.'
-                );
-
-                return;
-            }
-
-            this.relationshipSourceId = element.id;
-            this.pendingMessageY = y;
-
-            this.selectElement(element.id);
-
             this.callbacks.onEditorMessage(
-                'Selecciona el participante de destino.'
+                'Selecciona una línea de vida.'
             );
 
             return;
         }
 
-        this.createMessage(element.id);
+        if (this.relationshipSourceId !== null) {
+            this.createMessage(element.id);
+            return;
+        }
+
+        const y = Math.round(point.y);
+        const margin = SEQUENCE_LIMITS.MESSAGE_MARGIN;
+
+        if (
+            y < getLifelineStart(element) + margin ||
+            y >= getLifelineEnd(this.model, element)
+        ) {
+            this.callbacks.onEditorMessage(
+                'Selecciona una posición válida de la línea de vida.'
+            );
+
+            return;
+        }
+
+        this.relationshipSourceId = element.id;
+        this.pendingMessageY = y;
+
+        if (
+            this.pendingRelationshipType === MESSAGE_TYPES.SELF
+        ) {
+            this.createMessage(element.id);
+
+            this.relationshipSourceId = null;
+            this.pendingMessageY = null;
+
+            return;
+        }
+
+        this.selectElement(element.id);
+
+        this.callbacks.onEditorMessage(
+            'Selecciona el participante de destino.'
+        );
     }
 
     createMessage(targetId) {
@@ -340,10 +355,7 @@ export class EditorController {
             sourceId,
             targetId,
             y,
-
-            name: type === MESSAGE_TYPES.REPLY
-                ? 'resultado'
-                : 'mensaje()'
+            name: getDefaultMessageName(type)
         };
 
         if (!this.model.addRelationship(message)) {
@@ -399,6 +411,120 @@ export class EditorController {
         }
 
         return false;
+    }
+
+    prepareExecution(type) {
+        if (
+            this.diagramType !== 'sequence' ||
+            !isExecutionType(type) ||
+            this.dragState
+        ) {
+            return;
+        }
+
+        this.cancelPlacement();
+        this.selectElement(null);
+
+        this.workspace.setTool(TOOLS.SELECT);
+
+        this.pendingRelationshipType = type;
+
+        this.workspace.svg.classList.add(
+            'is-connecting'
+        );
+
+        this.callbacks.onEditorMessage(
+            'Selecciona una posición sobre la línea de vida.'
+        );
+    }
+
+    handleExecutionPlacement(event, point) {
+        const element = this.getInteractionElement(event, point);
+
+        if (!isLifeline(element)) {
+            return;
+        }
+
+        const item = {
+            id: crypto.randomUUID(),
+            type: this.pendingRelationshipType,
+            sourceId: element.id,
+            targetId: element.id,
+            y: Math.round(point.y)
+        };
+
+        if (item.type === EXECUTION_TYPES.ACTIVATION) {
+            item.height =
+                SEQUENCE_LIMITS.DEFAULT_ACTIVATION_HEIGHT;
+        }
+
+        if (!validateExecution(this.model, item)) {
+            this.callbacks.onEditorMessage(
+                'No es posible colocar el elemento en esa posición.'
+            );
+
+            return;
+        }
+
+        if (!this.model.addRelationship(item)) {
+            return;
+        }
+
+        this.selectedId = null;
+        this.selectedRelationshipId = item.id;
+
+        this.cancelPlacement();
+        this.commit();
+
+        this.callbacks.onEditorMessage(
+            'Elemento creado correctamente.'
+        );
+    }
+
+    updateSelectedExecution(changes) {
+        const item = this.model.getRelationship(
+            this.selectedRelationshipId
+        );
+
+        if (
+            !item ||
+            !isExecutionType(item.type) ||
+            this.dragState
+        ) {
+            return false;
+        }
+
+        const updated = {
+            ...item,
+            y: changes.y
+        };
+
+        if (item.type === EXECUTION_TYPES.ACTIVATION) {
+            updated.height = changes.height;
+        }
+
+        if (!validateExecution(this.model, updated)) {
+            return false;
+        }
+
+        const properties = {
+            y: updated.y
+        };
+
+        if (item.type === EXECUTION_TYPES.ACTIVATION) {
+            properties.height = updated.height;
+        }
+
+        if (!this.model.updateRelationship(
+            item.id,
+            properties
+        )) {
+            return false;
+        }
+
+        this.commit();
+
+        return true;
     }
 
     applyElementChanges(id, changes) {
@@ -555,6 +681,55 @@ export class EditorController {
         return this.model.toJSON();
     }
 
+    getInteractionElement(event, point) {
+        const tolerance = Math.max(
+            14,
+            16 / this.workspace.viewport.zoom
+        );
+
+        const lifeline = findLifelineAtPoint(
+            this.model,
+            point,
+            tolerance
+        );
+
+        if (lifeline) {
+            return lifeline;
+        }
+
+        const elementGroup = event.target.closest(
+            '[data-element-id]'
+        );
+
+        if (elementGroup) {
+            const element = this.model.getElement(
+                elementGroup.dataset.elementId
+            );
+
+            if (isLifeline(element)) {
+                return element;
+            }
+        }
+
+        const relationshipGroup = event.target.closest(
+            '[data-relationship-id]'
+        );
+
+        if (!relationshipGroup) {
+            return null;
+        }
+
+        const item = this.model.getRelationship(
+            relationshipGroup.dataset.relationshipId
+        );
+
+        if (!item || !isExecutionType(item.type)) {
+            return null;
+        }
+
+        return this.model.getElement(item.sourceId);
+    }
+
     handlePointerDown(event) {
         if (
             event.button !== 0 ||
@@ -576,8 +751,12 @@ export class EditorController {
         if (this.pendingRelationshipType) {
             event.preventDefault();
 
-            if (isMessageType(this.pendingRelationshipType)) {
+            const type = this.pendingRelationshipType;
+
+            if (isMessageType(type)) {
                 this.handleMessagePlacement(event, point);
+            } else if (isExecutionType(type)) {
+                this.handleExecutionPlacement(event, point);
             } else {
                 this.handleRelationshipPlacement(event);
             }

@@ -357,6 +357,53 @@
 
                 </form>
 
+                <form id="execution-properties-form"
+                    class="properties-form"
+                    hidden>
+
+                    <p id="execution-type-label"
+                    class="panel-description"></p>
+
+                    <div class="form-field">
+
+                        <label for="execution-y">
+                            Posición vertical
+                        </label>
+
+                        <input type="number"
+                            id="execution-y"
+                            min="0"
+                            max="105000"
+                            required>
+
+                    </div>
+
+                    <div id="execution-height-field"
+                        class="form-field">
+
+                        <label for="execution-height">
+                            Altura de ejecución
+                        </label>
+
+                        <input type="number"
+                            id="execution-height"
+                            min="30"
+                            max="5000"
+                            required>
+
+                    </div>
+
+                    <output id="execution-properties-status"
+                            class="message error"
+                            hidden></output>
+
+                    <button type="submit"
+                            class="primary-button">
+                        Aplicar cambios
+                    </button>
+
+                </form>
+
             </aside>
 
         </div>

@@ -22,3 +22,24 @@ export function validateMessageProperties(data) {
         data.y <= LIMITS.MAX_POSITION
     );
 }
+
+export function validateExecutionProperties(data, isActivation) {
+    if (
+        !data ||
+        !Number.isSafeInteger(data.y) ||
+        data.y < 0 ||
+        data.y > LIMITS.MAX_POSITION
+    ) {
+        return false;
+    }
+
+    if (!isActivation) {
+        return true;
+    }
+
+    return (
+        Number.isSafeInteger(data.height) &&
+        data.height >= 30 &&
+        data.height <= 5000
+    );
+}

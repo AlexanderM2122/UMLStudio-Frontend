@@ -16,11 +16,15 @@ import { isRelationshipType }
 
 import {
     isMessageType,
-    isLifeline
+    isLifeline,
+    isExecutionType,
+    EXECUTION_TYPES
 } from './editor/sequence/sequence-rules.js';
 
-import { validateMessageProperties }
-    from './validators/message.validator.js';
+import {
+    validateMessageProperties,
+    validateExecutionProperties
+} from './validators/message.validator.js';
 
 const elements = {
     shell: document.getElementById('editor-shell'),
@@ -79,6 +83,24 @@ const elements = {
 
     messagePropertiesStatus:
         document.getElementById('message-properties-status'),
+    
+    executionPropertiesForm:
+        document.getElementById('execution-properties-form'),
+
+    executionTypeLabel:
+        document.getElementById('execution-type-label'),
+
+    executionY:
+        document.getElementById('execution-y'),
+
+    executionHeight:
+        document.getElementById('execution-height'),
+
+    executionHeightField:
+        document.getElementById('execution-height-field'),
+
+    executionPropertiesStatus:
+        document.getElementById('execution-properties-status'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -89,7 +111,8 @@ const DIAGRAM_TYPES = Object.freeze({
 const MESSAGE_LABELS = Object.freeze({
     sync_message: 'Mensaje síncrono',
     async_message: 'Mensaje asíncrono',
-    reply_message: 'Mensaje de retorno'
+    reply_message: 'Mensaje de retorno',
+    self_message: 'Mensaje a sí mismo'
 });
 
 const PALETTES = Object.freeze({
@@ -106,29 +129,17 @@ const PALETTES = Object.freeze({
     sequence: [
         { type: 'actor_lifeline', label: 'Actor' },
         { type: 'participant', label: 'Participante' },
+        { type: 'activation', label: 'Activación' },
         { type: 'sync_message', label: 'Mensaje síncrono' },
         { type: 'async_message', label: 'Mensaje asíncrono' },
         { type: 'reply_message', label: 'Mensaje de retorno' },
-        {
-            type: 'activation',
-            label: 'Activación',
-            disabled: true
-        },
-        {
-            type: 'self_message',
-            label: 'Mensaje a sí mismo',
-            disabled: true
-        },
+        { type: 'self_message', label: 'Mensaje a sí mismo' },
         {
             type: 'combined_fragment',
             label: 'Fragmento combinado',
             disabled: true
         },
-        {
-            type: 'destruction',
-            label: 'Destrucción',
-            disabled: true
-        }
+        { type: 'destruction', label: 'Destrucción' }
     ]
 });
 
@@ -366,7 +377,7 @@ function handlePaletteClick(event) {
         '[data-element-type]'
     );
 
-    if (!button || button.disabled) {
+    if (!button || button.disabled || controller.dragState) {
         return;
     }
 
@@ -378,6 +389,8 @@ function handlePaletteClick(event) {
         controller.prepareRelationship(type);
     } else if (isMessageType(type)) {
         controller.prepareMessage(type);
+    } else if (isExecutionType(type)) {
+        controller.prepareExecution(type);
     } else {
         controller.prepareElement(type);
 
@@ -416,6 +429,44 @@ function handleMessagePropertiesSubmit(event) {
     elements.messagePropertiesStatus.hidden = true;
 }
 
+function handleExecutionPropertiesSubmit(event) {
+    event.preventDefault();
+
+    const item = controller.model.getRelationship(
+        controller.selectedRelationshipId
+    );
+
+    if (!item || !isExecutionType(item.type)) {
+        return;
+    }
+
+    const isActivation =
+        item.type === EXECUTION_TYPES.ACTIVATION;
+
+    const data = {
+        y: elements.executionY.valueAsNumber
+    };
+
+    if (isActivation) {
+        data.height =
+            elements.executionHeight.valueAsNumber;
+    }
+
+    if (
+        !validateExecutionProperties(data, isActivation) ||
+        !controller.updateSelectedExecution(data)
+    ) {
+        elements.executionPropertiesStatus.textContent =
+            'Verifica las propiedades ingresadas.';
+
+        elements.executionPropertiesStatus.hidden = false;
+
+        return;
+    }
+
+    elements.executionPropertiesStatus.hidden = true;
+}
+
 function changeTool(tool) {
     controller.cancelPlacement();
     clearPaletteSelection();
@@ -439,6 +490,9 @@ function updateRelationshipSelection(relationship) {
     elements.messagePropertiesForm.hidden = true;
     elements.messagePropertiesStatus.hidden = true;
 
+    elements.executionPropertiesForm.hidden = true;
+    elements.executionPropertiesStatus.hidden = true;
+
     if (!relationship) {
         emptyMessage.textContent =
             'Ningún elemento seleccionado.';
@@ -449,6 +503,11 @@ function updateRelationshipSelection(relationship) {
     elements.propertiesForm.hidden = true;
     elements.deleteButton.disabled = false;
 
+    if (isExecutionType(relationship.type)) {
+        showExecutionProperties(relationship);
+        return;
+    }
+
     if (isMessageType(relationship.type)) {
         elements.propertiesEmpty.hidden = true;
         elements.messagePropertiesForm.hidden = false;
@@ -456,11 +515,8 @@ function updateRelationshipSelection(relationship) {
         elements.messageTypeLabel.textContent =
             MESSAGE_LABELS[relationship.type];
 
-        elements.messageName.value =
-            relationship.name;
-
-        elements.messageY.value =
-            relationship.y;
+        elements.messageName.value = relationship.name;
+        elements.messageY.value = relationship.y;
 
         return;
     }
@@ -480,6 +536,27 @@ function updateRelationshipSelection(relationship) {
 
 function showEditorMessage(message) {
     elements.activeToolLabel.textContent = message;
+}
+
+function showExecutionProperties(item) {
+    const isActivation =
+        item.type === EXECUTION_TYPES.ACTIVATION;
+
+    elements.propertiesEmpty.hidden = true;
+    elements.executionPropertiesForm.hidden = false;
+
+    elements.executionTypeLabel.textContent = isActivation
+        ? 'Activación'
+        : 'Destrucción';
+
+    elements.executionY.value = item.y;
+
+    elements.executionHeightField.hidden = !isActivation;
+    elements.executionHeight.disabled = !isActivation;
+
+    if (isActivation) {
+        elements.executionHeight.value = item.height;
+    }
 }
 
 function bindEvents() {
@@ -511,6 +588,11 @@ function bindEvents() {
     elements.messagePropertiesForm.addEventListener(
         'submit',
         handleMessagePropertiesSubmit
+    );
+
+    elements.executionPropertiesForm.addEventListener(
+        'submit',
+        handleExecutionPropertiesSubmit
     );
 
     elements.toggleGrid.addEventListener('click', () => {
