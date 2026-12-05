@@ -14,6 +14,14 @@ import { validateElementProperties }
 import { isRelationshipType }
     from './editor/use-case/relationship-rules.js';
 
+import {
+    isMessageType,
+    isLifeline
+} from './editor/sequence/sequence-rules.js';
+
+import { validateMessageProperties }
+    from './validators/message.validator.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -55,12 +63,33 @@ const elements = {
     elementStroke: document.getElementById('element-stroke'),
 
     elementStrokeWidth:
-        document.getElementById('element-stroke-width')
+        document.getElementById('element-stroke-width'),
+
+    messagePropertiesForm:
+        document.getElementById('message-properties-form'),
+
+    messageTypeLabel:
+        document.getElementById('message-type-label'),
+
+    messageName:
+        document.getElementById('message-name'),
+
+    messageY:
+        document.getElementById('message-y'),
+
+    messagePropertiesStatus:
+        document.getElementById('message-properties-status'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
     use_case: 'Diagrama de casos de uso',
     sequence: 'Diagrama de secuencia'
+});
+
+const MESSAGE_LABELS = Object.freeze({
+    sync_message: 'Mensaje síncrono',
+    async_message: 'Mensaje asíncrono',
+    reply_message: 'Mensaje de retorno'
 });
 
 const PALETTES = Object.freeze({
@@ -77,20 +106,12 @@ const PALETTES = Object.freeze({
     sequence: [
         { type: 'actor_lifeline', label: 'Actor' },
         { type: 'participant', label: 'Participante' },
-        { type: 'activation', label: 'Activación', disabled: true },
+        { type: 'sync_message', label: 'Mensaje síncrono' },
+        { type: 'async_message', label: 'Mensaje asíncrono' },
+        { type: 'reply_message', label: 'Mensaje de retorno' },
         {
-            type: 'sync_message',
-            label: 'Mensaje síncrono',
-            disabled: true
-        },
-        {
-            type: 'async_message',
-            label: 'Mensaje asíncrono',
-            disabled: true
-        },
-        {
-            type: 'reply_message',
-            label: 'Mensaje de retorno',
+            type: 'activation',
+            label: 'Activación',
             disabled: true
         },
         {
@@ -244,6 +265,7 @@ function updateProperties(element) {
         return;
     }
 
+    elements.elementY.readOnly = isLifeline(element);
     elements.elementName.value = element.name;
     elements.elementX.value = element.x;
     elements.elementY.value = element.y;
@@ -354,6 +376,8 @@ function handlePaletteClick(event) {
 
     if (isRelationshipType(type)) {
         controller.prepareRelationship(type);
+    } else if (isMessageType(type)) {
+        controller.prepareMessage(type);
     } else {
         controller.prepareElement(type);
 
@@ -364,6 +388,32 @@ function handlePaletteClick(event) {
     button.classList.add('active');
 
     button.setAttribute('aria-pressed', 'true');
+}
+
+function handleMessagePropertiesSubmit(event) {
+    event.preventDefault();
+
+    const data = {
+        name: elements.messageName.value
+            .trim()
+            .normalize('NFC'),
+
+        y: elements.messageY.valueAsNumber
+    };
+
+    if (
+        !validateMessageProperties(data) ||
+        !controller.updateSelectedMessage(data)
+    ) {
+        elements.messagePropertiesStatus.textContent =
+            'Verifica las propiedades ingresadas.';
+
+        elements.messagePropertiesStatus.hidden = false;
+
+        return;
+    }
+
+    elements.messagePropertiesStatus.hidden = true;
 }
 
 function changeTool(tool) {
@@ -386,9 +436,31 @@ function updateRelationshipSelection(relationship) {
     const emptyMessage =
         elements.propertiesEmpty.querySelector('p');
 
+    elements.messagePropertiesForm.hidden = true;
+    elements.messagePropertiesStatus.hidden = true;
+
     if (!relationship) {
         emptyMessage.textContent =
             'Ningún elemento seleccionado.';
+
+        return;
+    }
+
+    elements.propertiesForm.hidden = true;
+    elements.deleteButton.disabled = false;
+
+    if (isMessageType(relationship.type)) {
+        elements.propertiesEmpty.hidden = true;
+        elements.messagePropertiesForm.hidden = false;
+
+        elements.messageTypeLabel.textContent =
+            MESSAGE_LABELS[relationship.type];
+
+        elements.messageName.value =
+            relationship.name;
+
+        elements.messageY.value =
+            relationship.y;
 
         return;
     }
@@ -400,9 +472,7 @@ function updateRelationshipSelection(relationship) {
         generalization: 'Generalización'
     };
 
-    elements.propertiesForm.hidden = true;
     elements.propertiesEmpty.hidden = false;
-    elements.deleteButton.disabled = false;
 
     emptyMessage.textContent =
         `Relación seleccionada: ${labels[relationship.type]}`;
@@ -436,6 +506,11 @@ function bindEvents() {
     elements.resetZoom.addEventListener(
         'click',
         () => workspace.viewport.reset()
+    );
+
+    elements.messagePropertiesForm.addEventListener(
+        'submit',
+        handleMessagePropertiesSubmit
     );
 
     elements.toggleGrid.addEventListener('click', () => {

@@ -68,6 +68,23 @@ export class DiagramModel {
         return true;
     }
 
+    updateRelationship(id, changes) {
+        const relationship = this.getRelationship(id);
+
+        if (!relationship) {
+            return false;
+        }
+
+        const { name, y } = changes;
+
+        Object.assign(relationship, {
+            name: name ?? relationship.name,
+            y: y ?? relationship.y
+        });
+
+        return true;
+    }
+
     removeElement(id) {
         if (!this.getElement(id)) {
             return false;

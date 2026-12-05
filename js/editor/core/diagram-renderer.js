@@ -14,6 +14,12 @@ import {
 import { renderRelationship }
     from '../use-case/relationships.js';
 
+import { renderMessage }
+    from '../sequence/messages.js';
+
+import { isMessageType, isLifeline }
+    from '../sequence/sequence-rules.js';
+
 const RENDERERS = new Map([
     ['actor', renderActor],
     ['use_case', renderUseCase],
@@ -32,6 +38,21 @@ export class DiagramRenderer {
         selectedId = null,
         selectedRelationshipId = null
     ) {
+        const hasLifelines = model.getElements()
+            .some(isLifeline);
+
+        if (hasLifelines) {
+            this.workspace.svg.insertBefore(
+                this.workspace.relationshipLayer,
+                this.workspace.overlayLayer
+            );
+        } else {
+            this.workspace.svg.insertBefore(
+                this.workspace.relationshipLayer,
+                this.workspace.elementLayer
+            );
+        }
+
         this.workspace.backgroundLayer.replaceChildren();
         this.workspace.relationshipLayer.replaceChildren();
         this.workspace.elementLayer.replaceChildren();
@@ -69,7 +90,18 @@ export class DiagramRenderer {
             class: 'uml-element'
         });
 
-        if (element.type !== 'system_boundary') {
+        if (isLifeline(element)) {
+            const hitArea = createSvgElement('rect', {
+                x: element.width / 2 - 8,
+                y: 0,
+                width: 16,
+                height: element.height,
+                fill: 'transparent',
+                'pointer-events': 'all'
+            });
+
+            group.append(hitArea);
+        } else if (element.type !== 'system_boundary') {
             const hitArea = createSvgElement('rect', {
                 x: 0,
                 y: 0,
@@ -137,6 +169,13 @@ export class DiagramRenderer {
         const size = 8 / this.workspace.viewport.zoom;
 
         for (const handle of handles) {
+            if (
+                isLifeline(element) &&
+                handle.direction.includes('n')
+            ) {
+                continue;
+            }
+
             const rectangle = createSvgElement('rect', {
                 x: handle.x - size / 2,
                 y: handle.y - size / 2,
@@ -172,12 +211,22 @@ export class DiagramRenderer {
             return;
         }
 
-        const group = renderRelationship(
-            relationship,
-            source,
-            target,
-            relationship.id === selectedRelationshipId
-        );
+        const isSelected =
+            relationship.id === selectedRelationshipId;
+
+        const group = isMessageType(relationship.type)
+            ? renderMessage(
+                relationship,
+                source,
+                target,
+                isSelected
+            )
+            : renderRelationship(
+                relationship,
+                source,
+                target,
+                isSelected
+            );
 
         this.workspace.relationshipLayer.append(group);
     }

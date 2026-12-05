@@ -9,6 +9,15 @@ import {
     isRelationshipType,
     validateRelationship
 } from '../use-case/relationship-rules.js';
+import {
+    isLifeline,
+    isMessageType,
+    getAlignedY,
+    getLifelineStart,
+    constrainLifeline,
+    validateMessage,
+    MESSAGE_TYPES
+} from '../sequence/sequence-rules.js';
 
 export class EditorController {
     constructor(workspace, diagram, callbacks = {}) {
@@ -38,6 +47,8 @@ export class EditorController {
         this.selectedRelationshipId = null;
         this.pendingRelationshipType = null;
         this.relationshipSourceId = null;
+
+        this.pendingMessageY = null;
 
         this.bindEvents();
         this.refresh();
@@ -101,6 +112,7 @@ export class EditorController {
         this.pendingElementType = null;
         this.pendingRelationshipType = null;
         this.relationshipSourceId = null;
+        this.pendingMessageY = null;
 
         this.workspace.svg.classList.remove(
             'is-placing',
@@ -231,12 +243,209 @@ export class EditorController {
         );
     }
 
+    prepareMessage(type) {
+        if (
+            this.diagramType !== 'sequence' ||
+            !isMessageType(type)
+        ) {
+            return;
+        }
+
+        this.cancelPlacement();
+        this.selectElement(null);
+
+        this.workspace.setTool(TOOLS.SELECT);
+
+        this.pendingRelationshipType = type;
+
+        this.workspace.svg.classList.add(
+            'is-connecting'
+        );
+
+        this.callbacks.onEditorMessage(
+            'Selecciona el origen y la altura del mensaje.'
+        );
+    }
+
+    handleMessagePlacement(event, point) {
+        const group = event.target.closest(
+            '[data-element-id]'
+        );
+
+        if (!group) {
+            return;
+        }
+
+        const element = this.model.getElement(
+            group.dataset.elementId
+        );
+
+        if (!isLifeline(element)) {
+            return;
+        }
+
+        if (this.relationshipSourceId === null) {
+            const y = Math.round(point.y);
+
+            if (
+                y < getLifelineStart(element) + 20 ||
+                y > element.y + element.height - 20
+            ) {
+                this.callbacks.onEditorMessage(
+                    'Selecciona una posición sobre la línea de vida.'
+                );
+
+                return;
+            }
+
+            this.relationshipSourceId = element.id;
+            this.pendingMessageY = y;
+
+            this.selectElement(element.id);
+
+            this.callbacks.onEditorMessage(
+                'Selecciona el participante de destino.'
+            );
+
+            return;
+        }
+
+        this.createMessage(element.id);
+    }
+
+    createMessage(targetId) {
+        const type = this.pendingRelationshipType;
+        const sourceId = this.relationshipSourceId;
+        const y = this.pendingMessageY;
+
+        if (
+            !validateMessage(
+                this.model,
+                type,
+                sourceId,
+                targetId,
+                y
+            )
+        ) {
+            this.callbacks.onEditorMessage(
+                'No es posible establecer este mensaje.'
+            );
+
+            return;
+        }
+
+        const message = {
+            id: crypto.randomUUID(),
+            type,
+            sourceId,
+            targetId,
+            y,
+
+            name: type === MESSAGE_TYPES.REPLY
+                ? 'resultado'
+                : 'mensaje()'
+        };
+
+        if (!this.model.addRelationship(message)) {
+            return;
+        }
+
+        this.selectedId = null;
+        this.selectedRelationshipId = message.id;
+
+        this.cancelPlacement();
+        this.commit();
+
+        this.callbacks.onEditorMessage(
+            'Mensaje creado correctamente.'
+        );
+    }
+
+    updateSelectedMessage(changes) {
+        const message = this.model.getRelationship(
+            this.selectedRelationshipId
+        );
+
+        if (
+            !message ||
+            !isMessageType(message.type) ||
+            this.dragState
+        ) {
+            return false;
+        }
+
+        if (
+            !validateMessage(
+                this.model,
+                message.type,
+                message.sourceId,
+                message.targetId,
+                changes.y,
+                message.id
+            )
+        ) {
+            return false;
+        }
+
+        if (
+            this.model.updateRelationship(
+                message.id,
+                changes
+            )
+        ) {
+            this.commit();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    applyElementChanges(id, changes) {
+        const element = this.model.getElement(id);
+
+        if (!element) {
+            return false;
+        }
+
+        const validatedChanges = isLifeline(element)
+            ? constrainLifeline(
+                this.model,
+                element,
+                changes
+            )
+            : changes;
+
+        return this.model.updateElement(
+            id,
+            validatedChanges
+        );
+    }
+
     addElement(type, point) {
+        const x = Math.max(
+            0,
+            Math.min(
+                LIMITS.MAX_POSITION,
+                Math.round(point.x)
+            )
+        );
+
+        const y = this.diagramType === 'sequence'
+            ? getAlignedY(type)
+            : Math.max(
+                0,
+                Math.min(
+                    LIMITS.MAX_POSITION,
+                    Math.round(point.y)
+                )
+            );
+
         const element = ElementFactory.create(
             this.diagramType,
             type,
-            Math.max(0, Math.round(point.x)),
-            Math.max(0, Math.round(point.y))
+            x,
+            y
         );
 
         if (!element) {
@@ -244,8 +453,8 @@ export class EditorController {
         }
 
         this.model.addElement(element);
-        this.selectedRelationshipId = null;
 
+        this.selectedRelationshipId = null;
         this.selectedId = element.id;
 
         this.cancelPlacement();
@@ -287,7 +496,7 @@ export class EditorController {
         }
 
         if (
-            this.model.updateElement(
+            this.applyElementChanges(
                 this.selectedId,
                 changes
             )
@@ -367,7 +576,11 @@ export class EditorController {
         if (this.pendingRelationshipType) {
             event.preventDefault();
 
-            this.handleRelationshipPlacement(event);
+            if (isMessageType(this.pendingRelationshipType)) {
+                this.handleMessagePlacement(event, point);
+            } else {
+                this.handleRelationshipPlacement(event);
+            }
 
             return;
         }
@@ -464,7 +677,7 @@ export class EditorController {
             );
 
             if (changes) {
-                this.model.updateElement(
+                this.applyElementChanges(
                     drag.elementId,
                     changes
                 );
@@ -478,7 +691,7 @@ export class EditorController {
                 point.y - drag.offsetY
             );
 
-            this.model.updateElement(drag.elementId, {
+            this.applyElementChanges(drag.elementId, {
                 x: Math.max(
                     0,
                     Math.min(LIMITS.MAX_POSITION, x)

@@ -312,6 +312,51 @@
 
                 </form>
 
+                <form id="message-properties-form"
+                    class="properties-form"
+                    hidden>
+
+                    <p id="message-type-label"
+                    class="panel-description"></p>
+
+                    <div class="form-field">
+
+                        <label for="message-name">
+                            Nombre del mensaje
+                        </label>
+
+                        <input type="text"
+                            id="message-name"
+                            maxlength="150"
+                            required>
+
+                    </div>
+
+                    <div class="form-field">
+
+                        <label for="message-y">
+                            Posición vertical
+                        </label>
+
+                        <input type="number"
+                            id="message-y"
+                            min="0"
+                            max="105000"
+                            required>
+
+                    </div>
+
+                    <output id="message-properties-status"
+                            class="message error"
+                            hidden></output>
+
+                    <button type="submit"
+                            class="primary-button">
+                        Aplicar cambios
+                    </button>
+
+                </form>
+
             </aside>
 
         </div>

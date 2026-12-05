@@ -1,8 +1,13 @@
 import { createSvgElement }
     from '../core/svg-utils.js';
 
-const PARTICIPANT_HEADER_HEIGHT = 45;
-const ACTOR_HEADER_HEIGHT = 110;
+import { HEADER_HEIGHTS } from './sequence-rules.js';
+
+const PARTICIPANT_HEADER_HEIGHT =
+    HEADER_HEIGHTS.participant;
+
+const ACTOR_HEADER_HEIGHT =
+    HEADER_HEIGHTS.actor_lifeline;
 
 function createLifeline(element, startY) {
     return createSvgElement('line', {
