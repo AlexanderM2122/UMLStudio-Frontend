@@ -36,6 +36,12 @@ const ELEMENT_DEFINITIONS = Object.freeze({
             name: ':Participante',
             width: 140,
             height: 500
+        },
+
+        combined_fragment: {
+            name: 'alt',
+            width: 420,
+            height: 240
         }
     }
 });

@@ -30,12 +30,19 @@ import {
     SEQUENCE_LIMITS
 } from '../sequence/sequence-rules.js';
 
+import { renderCombinedFragment }
+    from '../sequence/fragments.js';
+
+import { isCombinedFragment }
+    from '../sequence/fragment-rules.js';
+
 const RENDERERS = new Map([
     ['actor', renderActor],
     ['use_case', renderUseCase],
     ['system_boundary', renderSystemBoundary],
     ['participant', renderParticipant],
-    ['actor_lifeline', renderActorLifeline]
+    ['actor_lifeline', renderActorLifeline],
+    ['combined_fragment', renderCombinedFragment]
 ]);
 
 export class DiagramRenderer {
@@ -150,7 +157,10 @@ export class DiagramRenderer {
             });
 
             group.append(hitArea);
-        } else if (element.type !== 'system_boundary') {
+        } else if (
+            element.type !== 'system_boundary' &&
+            !isCombinedFragment(element)
+        ) {
             const hitArea = createSvgElement('rect', {
                 x: 0,
                 y: 0,
@@ -165,10 +175,13 @@ export class DiagramRenderer {
 
         renderer(element, group);
 
-        const targetLayer =
-            element.type === 'system_boundary'
-                ? this.workspace.backgroundLayer
-                : this.workspace.elementLayer;
+        const isBackgroundElement =
+            element.type === 'system_boundary' ||
+            isCombinedFragment(element);
+
+        const targetLayer = isBackgroundElement
+            ? this.workspace.backgroundLayer
+            : this.workspace.elementLayer;
 
         targetLayer.append(group);
     }

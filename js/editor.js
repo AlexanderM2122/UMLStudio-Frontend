@@ -22,6 +22,13 @@ import {
 } from './editor/sequence/sequence-rules.js';
 
 import {
+    isCombinedFragment,
+    getOperandCount,
+    getDefaultGuards,
+    validateFragmentProperties
+} from './editor/sequence/fragment-rules.js';
+
+import {
     validateMessageProperties,
     validateExecutionProperties
 } from './validators/message.validator.js';
@@ -107,6 +114,24 @@ const elements = {
 
     generateActivations:
         document.getElementById('generate-activations'),
+    
+    elementNameField:
+    document.getElementById('element-name-field'),
+
+    fragmentProperties:
+        document.getElementById('fragment-properties'),
+
+    fragmentOperator:
+        document.getElementById('fragment-operator'),
+
+    fragmentFirstGuard:
+        document.getElementById('fragment-first-guard'),
+
+    fragmentSecondGuard:
+        document.getElementById('fragment-second-guard'),
+
+    fragmentSecondGuardField:
+        document.getElementById('fragment-second-guard-field'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -142,8 +167,7 @@ const PALETTES = Object.freeze({
         { type: 'self_message', label: 'Mensaje a sí mismo' },
         {
             type: 'combined_fragment',
-            label: 'Fragmento combinado',
-            disabled: true
+            label: 'Fragmento combinado'
         },
         { type: 'destruction', label: 'Destrucción' }
     ]
@@ -285,6 +309,8 @@ function updateProperties(element) {
         return;
     }
 
+    updateFragmentProperties(element);
+
     elements.elementY.readOnly = isLifeline(element);
     elements.elementName.value = element.name;
     elements.elementX.value = element.x;
@@ -307,9 +333,11 @@ function updateProperties(element) {
 
 function getPropertyValues() {
     return {
-        name: elements.elementName.value
-            .trim()
-            .normalize('NFC'),
+        name: isCombinedFragment(selectedElement)
+            ? elements.fragmentOperator.value
+            : elements.elementName.value
+                .trim()
+                .normalize('NFC'),
 
         x: elements.elementX.valueAsNumber,
         y: elements.elementY.valueAsNumber,
@@ -325,8 +353,72 @@ function getPropertyValues() {
 
             strokeWidth:
                 elements.elementStrokeWidth.valueAsNumber
-        }
+        },
+
+        ...(isCombinedFragment(selectedElement)
+            ? { guards: getFragmentGuards() }
+            : {})
     };
+}
+
+function updateFragmentOperandFields() {
+    const count = getOperandCount(
+        elements.fragmentOperator.value
+    );
+
+    elements.fragmentSecondGuardField.hidden =
+        count === 1;
+
+    elements.fragmentSecondGuard.disabled =
+        count === 1;
+}
+
+function updateFragmentProperties(element) {
+    const isFragment = isCombinedFragment(element);
+
+    elements.elementNameField.hidden = isFragment;
+    elements.elementName.disabled = isFragment;
+
+    elements.fragmentProperties.hidden = !isFragment;
+
+    if (!isFragment) {
+        return;
+    }
+
+    const guards = element.guards ??
+        getDefaultGuards(element.name);
+
+    elements.fragmentOperator.value = element.name;
+
+    elements.fragmentFirstGuard.value =
+        guards[0] ?? '';
+
+    elements.fragmentSecondGuard.value =
+        guards[1] ?? '';
+
+    updateFragmentOperandFields();
+}
+
+function getFragmentGuards() {
+    const guards = [
+        elements.fragmentFirstGuard.value
+            .trim()
+            .normalize('NFC')
+    ];
+
+    if (
+        getOperandCount(
+            elements.fragmentOperator.value
+        ) === 2
+    ) {
+        guards.push(
+            elements.fragmentSecondGuard.value
+                .trim()
+                .normalize('NFC')
+        );
+    }
+
+    return guards;
 }
 
 function handlePropertiesSubmit(event) {
@@ -337,6 +429,21 @@ function handlePropertiesSubmit(event) {
     }
 
     const data = getPropertyValues();
+
+    if (
+        isCombinedFragment(selectedElement) &&
+        !validateFragmentProperties(
+            data.name,
+            data.guards
+        )
+    ) {
+        elements.propertiesMessage.textContent =
+            'Verifica las condiciones del fragmento.';
+
+        elements.propertiesMessage.hidden = false;
+
+        return;
+    }
 
     if (
         !validateElementProperties(
@@ -649,6 +756,23 @@ function bindEvents() {
             controller.generateAutomaticActivations();
 
             clearPaletteSelection();
+        }
+    );
+
+    elements.fragmentOperator.addEventListener(
+        'change',
+        () => {
+            const guards = getDefaultGuards(
+                elements.fragmentOperator.value
+            );
+
+            elements.fragmentFirstGuard.value =
+                guards[0] ?? '';
+
+            elements.fragmentSecondGuard.value =
+                guards[1] ?? '';
+
+            updateFragmentOperandFields();
         }
     );
 

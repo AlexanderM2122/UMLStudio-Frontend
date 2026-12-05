@@ -213,7 +213,7 @@
                     class="properties-form"
                     hidden>
 
-                    <div class="form-field">
+                    <div class="form-field" id="element-name-field">
 
                         <label for="element-name">Nombre</label>
 
@@ -221,6 +221,45 @@
                             id="element-name"
                             maxlength="150"
                             required>
+
+                    </div>
+
+                    <div id="fragment-properties" hidden>
+
+                        <div class="form-field">
+                            <label for="fragment-operator">
+                                Operador de interacción
+                            </label>
+
+                            <select id="fragment-operator">
+                                <option value="alt">alt - Alternativa</option>
+                                <option value="opt">opt - Opcional</option>
+                                <option value="loop">loop - Bucle</option>
+                                <option value="par">par - Paralelo</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="fragment-first-guard">
+                                Primera condición
+                            </label>
+
+                            <input type="text"
+                                id="fragment-first-guard"
+                                maxlength="150">
+                        </div>
+
+                        <div id="fragment-second-guard-field"
+                            class="form-field">
+
+                            <label for="fragment-second-guard">
+                                Segunda condición
+                            </label>
+
+                            <input type="text"
+                                id="fragment-second-guard"
+                                maxlength="150">
+                        </div>
 
                     </div>
 

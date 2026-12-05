@@ -486,3 +486,22 @@ a:focus-visible {
 #diagram-svg.is-placing .execution-handle {
     pointer-events: none;
 }
+
+/* Propiedades de fragmentos combinados */
+
+#fragment-properties {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#fragment-properties select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--background);
+    font: inherit;
+    color: inherit;
+}

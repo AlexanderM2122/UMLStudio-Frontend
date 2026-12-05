@@ -65,6 +65,13 @@ export class DiagramModel {
             }
         });
 
+        if (
+            element.type === 'combined_fragment' &&
+            Array.isArray(changes.guards)
+        ) {
+            element.guards = structuredClone(changes.guards);
+        }
+
         return true;
     }
 

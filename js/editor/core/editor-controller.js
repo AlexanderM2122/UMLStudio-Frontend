@@ -34,6 +34,12 @@ import {
 import { generateActivations }
     from '../sequence/activation-generator.js';
 
+import {
+    isCombinedFragment,
+    getDefaultGuards,
+    validateFragmentProperties
+} from '../sequence/fragment-rules.js';
+
 export class EditorController {
     constructor(workspace, diagram, callbacks = {}) {
         this.workspace = workspace;
@@ -643,6 +649,18 @@ export class EditorController {
             return false;
         }
 
+        if (isCombinedFragment(element)) {
+            const operator = changes.name ?? element.name;
+
+            const guards = changes.guards ??
+                element.guards ??
+                getDefaultGuards(operator);
+
+            if (!validateFragmentProperties(operator, guards)) {
+                return false;
+            }
+        }
+
         const validatedChanges = isLifeline(element)
             ? constrainLifeline(
                 this.model,
@@ -666,7 +684,8 @@ export class EditorController {
             )
         );
 
-        const y = this.diagramType === 'sequence'
+        const y = this.diagramType === 'sequence' &&
+            type !== 'combined_fragment'
             ? getAlignedY(type)
             : Math.max(
                 0,
@@ -685,6 +704,11 @@ export class EditorController {
 
         if (!element) {
             return;
+        }
+
+        if (isCombinedFragment(element)) {
+            element.guards = getDefaultGuards(element.name);
+            element.style.fill = 'none';
         }
 
         this.model.addElement(element);

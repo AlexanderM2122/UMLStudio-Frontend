@@ -11,7 +11,11 @@ export const MIN_SIZES = Object.freeze({
     use_case: { width: 100, height: 50 },
     system_boundary: { width: 150, height: 100 },
     participant: { width: 100, height: 150 },
-    actor_lifeline: { width: 100, height: 180 }
+    actor_lifeline: { width: 100, height: 180 },
+    combined_fragment: {
+        width: 180,
+        height: 140
+    }
 });
 
 function isInRange(value, min, max) {
