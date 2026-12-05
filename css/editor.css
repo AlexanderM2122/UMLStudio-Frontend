@@ -298,3 +298,120 @@ a:focus-visible {
         padding: 14px 10px;
     }
 }
+
+/* Elementos editables */
+
+#diagram-svg[data-tool="select"] .uml-element {
+    cursor: move;
+}
+
+#diagram-svg.is-placing,
+#diagram-svg.is-placing .uml-element {
+    cursor: crosshair;
+}
+
+#diagram-svg[data-tool="pan"] .uml-element {
+    cursor: grab;
+}
+
+#diagram-svg.is-panning .uml-element {
+    cursor: grabbing;
+}
+
+.palette-item:not(:disabled):hover {
+    border-color: var(--primary);
+    background: #eff6ff;
+    color: var(--primary);
+}
+
+.palette-item.active {
+    border-color: var(--primary);
+    background: #eff6ff;
+    color: var(--primary);
+}
+
+
+/* Panel de propiedades */
+
+.properties-form {
+    margin-top: 20px;
+}
+
+.properties-form .form-field {
+    margin-bottom: 16px;
+}
+
+.properties-form label {
+    font-size: 12px;
+}
+
+.properties-form input {
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 13px;
+}
+
+.property-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.properties-form input[type="color"] {
+    height: 38px;
+    padding: 4px;
+    cursor: pointer;
+}
+
+.properties-form .primary-button {
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+/* Tiradores de redimensionamiento */
+
+.resize-handle[data-resize-handle="nw"],
+.resize-handle[data-resize-handle="se"] {
+    cursor: nwse-resize;
+}
+
+.resize-handle[data-resize-handle="ne"],
+.resize-handle[data-resize-handle="sw"] {
+    cursor: nesw-resize;
+}
+
+.resize-handle[data-resize-handle="n"],
+.resize-handle[data-resize-handle="s"] {
+    cursor: ns-resize;
+}
+
+.resize-handle[data-resize-handle="e"],
+.resize-handle[data-resize-handle="w"] {
+    cursor: ew-resize;
+}
+
+#diagram-svg[data-tool="pan"] .resize-handle {
+    pointer-events: none;
+}
+
+#diagram-svg.is-placing .resize-handle {
+    pointer-events: none;
+}
+
+.properties-form .checkbox-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.properties-form .checkbox-field input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--primary);
+}

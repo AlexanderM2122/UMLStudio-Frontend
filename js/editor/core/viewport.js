@@ -36,6 +36,9 @@ export class Viewport {
     }
 
     render() {
+        this.x = Math.max(0, this.x);
+        this.y = Math.max(0, this.y);
+
         const width = this.width / this.zoom;
         const height = this.height / this.zoom;
 

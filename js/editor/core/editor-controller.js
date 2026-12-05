@@ -1,0 +1,438 @@
+import { DiagramModel } from './diagram-model.js';
+import { DiagramRenderer } from './diagram-renderer.js';
+import { HistoryManager } from './history-manager.js';
+import { ElementFactory } from './element-factory.js';
+import { TOOLS } from './workspace.js';
+import { calculateResize } from './resize-manager.js';
+import { LIMITS } from '../../validators/element.validator.js';
+
+export class EditorController {
+    constructor(workspace, diagram, callbacks = {}) {
+        this.workspace = workspace;
+        this.diagramType = diagram.type;
+
+        this.model = new DiagramModel(diagram.content);
+        this.renderer = new DiagramRenderer(workspace);
+
+        this.history = new HistoryManager(
+            this.model.toJSON()
+        );
+
+        this.callbacks = {
+            onSelectionChange: () => {},
+            onHistoryChange: () => {},
+            onContentChange: () => {},
+            ...callbacks
+        };
+
+        this.selectedId = null;
+        this.pendingElementType = null;
+        this.dragState = null;
+
+        this.bindEvents();
+        this.refresh();
+    }
+
+    refresh() {
+        this.renderer.render(
+            this.model,
+            this.selectedId
+        );
+
+        this.callbacks.onSelectionChange(
+            this.model.getElement(this.selectedId)
+        );
+
+        this.callbacks.onHistoryChange({
+            canUndo: this.history.canUndo(),
+            canRedo: this.history.canRedo()
+        });
+    }
+
+    commit() {
+        const content = this.model.toJSON();
+
+        if (this.history.record(content)) {
+            this.callbacks.onContentChange(content);
+        }
+
+        this.refresh();
+    }
+
+    selectElement(id) {
+        this.selectedId = this.model.getElement(id)
+            ? id
+            : null;
+
+        this.refresh();
+    }
+
+    cancelPlacement() {
+        this.pendingElementType = null;
+
+        this.workspace.svg.classList.remove(
+            'is-placing'
+        );
+    }
+
+    prepareElement(type) {
+        if (
+            !ElementFactory.supports(
+                this.diagramType,
+                type
+            )
+        ) {
+            return;
+        }
+
+        this.workspace.setTool(TOOLS.SELECT);
+
+        this.pendingElementType = type;
+
+        this.workspace.svg.classList.add(
+            'is-placing'
+        );
+    }
+
+    addElement(type, point) {
+        const element = ElementFactory.create(
+            this.diagramType,
+            type,
+            Math.max(0, Math.round(point.x)),
+            Math.max(0, Math.round(point.y))
+        );
+
+        if (!element) {
+            return;
+        }
+
+        this.model.addElement(element);
+
+        this.selectedId = element.id;
+
+        this.cancelPlacement();
+        this.commit();
+    }
+
+    deleteSelected() {
+        if (!this.selectedId || this.dragState) {
+            return;
+        }
+
+        if (this.model.removeElement(this.selectedId)) {
+            this.selectedId = null;
+            this.commit();
+        }
+    }
+
+    updateSelected(changes) {
+        if (!this.selectedId || this.dragState) {
+            return;
+        }
+
+        if (
+            this.model.updateElement(
+                this.selectedId,
+                changes
+            )
+        ) {
+            this.commit();
+        }
+    }
+
+    restoreState(content) {
+        if (!content) {
+            return;
+        }
+
+        this.model.load(content);
+
+        if (!this.model.getElement(this.selectedId)) {
+            this.selectedId = null;
+        }
+
+        this.refresh();
+
+        this.callbacks.onContentChange(
+            this.model.toJSON()
+        );
+    }
+
+    undo() {
+        if (!this.dragState) {
+            this.cancelPlacement();
+
+            this.restoreState(
+                this.history.undo()
+            );
+        }
+    }
+
+    redo() {
+        if (!this.dragState) {
+            this.cancelPlacement();
+
+            this.restoreState(
+                this.history.redo()
+            );
+        }
+    }
+
+    getContent() {
+        return this.model.toJSON();
+    }
+
+    handlePointerDown(event) {
+        if (
+            event.button !== 0 ||
+            this.dragState ||
+            this.workspace.activeTool !== TOOLS.SELECT
+        ) {
+            return;
+        }
+
+        const point = this.workspace.viewport.getPoint(
+            event.clientX,
+            event.clientY
+        );
+
+        if (!point) {
+            return;
+        }
+
+        if (this.pendingElementType) {
+            this.addElement(this.pendingElementType, point);
+            return;
+        }
+
+        const resizeHandle = event.target.closest(
+            '[data-resize-handle]'
+        );
+
+        if (resizeHandle) {
+            this.startResize(
+                event,
+                point,
+                resizeHandle.dataset.resizeHandle
+            );
+
+            return;
+        }
+
+        const group = event.target.closest('[data-element-id]');
+
+        if (!group) {
+            this.selectElement(null);
+            return;
+        }
+
+        const element = this.model.getElement(
+            group.dataset.elementId
+        );
+
+        if (!element) {
+            return;
+        }
+
+        this.selectElement(element.id);
+
+        this.dragState = {
+            mode: 'move',
+            pointerId: event.pointerId,
+            elementId: element.id,
+            offsetX: point.x - element.x,
+            offsetY: point.y - element.y,
+            initialElement: structuredClone(element)
+        };
+
+        this.workspace.svg.setPointerCapture(event.pointerId);
+
+        event.preventDefault();
+    }
+
+    handlePointerMove(event) {
+        if (
+            !this.dragState ||
+            this.dragState.pointerId !== event.pointerId
+        ) {
+            return;
+        }
+
+        const point = this.workspace.viewport.getPoint(
+            event.clientX,
+            event.clientY
+        );
+
+        if (!point) {
+            return;
+        }
+
+        const drag = this.dragState;
+
+        if (drag.mode === 'resize') {
+            const changes = calculateResize(
+                drag.initialElement,
+                drag.direction,
+                point.x - drag.startX,
+                point.y - drag.startY
+            );
+
+            if (changes) {
+                this.model.updateElement(
+                    drag.elementId,
+                    changes
+                );
+            }
+        } else {
+            const x = Math.round(
+                point.x - drag.offsetX
+            );
+
+            const y = Math.round(
+                point.y - drag.offsetY
+            );
+
+            this.model.updateElement(drag.elementId, {
+                x: Math.max(
+                    0,
+                    Math.min(LIMITS.MAX_POSITION, x)
+                ),
+
+                y: Math.max(
+                    0,
+                    Math.min(LIMITS.MAX_POSITION, y)
+                )
+            });
+        }
+
+        this.refresh();
+    }
+
+    handlePointerEnd(event) {
+        if (
+            !this.dragState ||
+            this.dragState.pointerId !== event.pointerId
+        ) {
+            return;
+        }
+
+        const drag = this.dragState;
+
+        this.dragState = null;
+
+        if (event.type !== 'pointerup') {
+            this.model.updateElement(
+                drag.elementId,
+                drag.initialElement
+            );
+        }
+
+        if (
+            this.workspace.svg.hasPointerCapture(
+                event.pointerId
+            )
+        ) {
+            this.workspace.svg.releasePointerCapture(
+                event.pointerId
+            );
+        }
+
+        this.commit();
+    }
+
+    handleKeyDown(event) {
+        if (
+            event.target instanceof Element &&
+            event.target.closest(
+                'input, textarea, select, [contenteditable]'
+            )
+        ) {
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            this.cancelPlacement();
+            this.selectElement(null);
+            return;
+        }
+
+        if (event.key === 'Delete') {
+            event.preventDefault();
+            this.deleteSelected();
+            return;
+        }
+
+        if (!event.ctrlKey && !event.metaKey) {
+            return;
+        }
+
+        const key = event.key.toLowerCase();
+
+        if (key === 'z') {
+            event.preventDefault();
+
+            if (event.shiftKey) {
+                this.redo();
+            } else {
+                this.undo();
+            }
+        }
+
+        if (key === 'y') {
+            event.preventDefault();
+            this.redo();
+        }
+    }
+
+    bindEvents() {
+        const svg = this.workspace.svg;
+
+        svg.addEventListener(
+            'pointerdown',
+            event => this.handlePointerDown(event)
+        );
+
+        svg.addEventListener(
+            'pointermove',
+            event => this.handlePointerMove(event)
+        );
+
+        for (const eventName of [
+            'pointerup',
+            'pointercancel',
+            'lostpointercapture'
+        ]) {
+            svg.addEventListener(
+                eventName,
+                event => this.handlePointerEnd(event)
+            );
+        }
+
+        document.addEventListener(
+            'keydown',
+            event => this.handleKeyDown(event)
+        );
+    }
+
+    startResize(event, point, direction) {
+        const element = this.model.getElement(this.selectedId);
+
+        if (!element) {
+            return;
+        }
+
+        this.dragState = {
+            mode: 'resize',
+            pointerId: event.pointerId,
+            elementId: element.id,
+            direction,
+            startX: point.x,
+            startY: point.y,
+            initialElement: structuredClone(element)
+        };
+
+        this.workspace.svg.setPointerCapture(event.pointerId);
+
+        event.preventDefault();
+    }
+}

@@ -5,6 +5,12 @@ import {
     TOOLS
 } from './editor/core/workspace.js';
 
+import { EditorController }
+    from './editor/core/editor-controller.js';
+
+import { validateElementProperties }
+    from './validators/element.validator.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -24,9 +30,29 @@ const elements = {
     resetZoom: document.getElementById('reset-zoom'),
     toggleGrid: document.getElementById('toggle-grid'),
 
+    undoButton: document.getElementById('undo-button'),
+    redoButton: document.getElementById('redo-button'),
+    deleteButton: document.getElementById('delete-button'),
+
     coordinates: document.getElementById('coordinates'),
     activeToolLabel: document.getElementById('active-tool-label'),
-    zoomStatus: document.getElementById('zoom-status')
+    zoomStatus: document.getElementById('zoom-status'),
+
+    propertiesEmpty: document.getElementById('properties-empty'),
+    propertiesForm: document.getElementById('properties-form'),
+    propertiesMessage: document.getElementById('properties-message'),
+
+    elementName: document.getElementById('element-name'),
+    elementX: document.getElementById('element-x'),
+    elementY: document.getElementById('element-y'),
+    elementWidth: document.getElementById('element-width'),
+    elementHeight: document.getElementById('element-height'),
+    elementFill: document.getElementById('element-fill'),
+    transparentFill: document.getElementById('transparent-fill'),
+    elementStroke: document.getElementById('element-stroke'),
+
+    elementStrokeWidth:
+        document.getElementById('element-stroke-width')
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -36,31 +62,63 @@ const DIAGRAM_TYPES = Object.freeze({
 
 const PALETTES = Object.freeze({
     use_case: [
-        'Actor',
-        'Caso de uso',
-        'Límite del sistema',
-        'Asociación',
-        'Inclusión',
-        'Extensión',
-        'Generalización'
+        { type: 'actor', label: 'Actor' },
+        { type: 'use_case', label: 'Caso de uso' },
+        { type: 'system_boundary', label: 'Límite del sistema' },
+        { type: 'association', label: 'Asociación', disabled: true },
+        { type: 'include', label: 'Inclusión', disabled: true },
+        { type: 'extend', label: 'Extensión', disabled: true },
+        {
+            type: 'generalization',
+            label: 'Generalización',
+            disabled: true
+        }
     ],
 
     sequence: [
-        'Actor',
-        'Participante',
-        'Línea de vida',
-        'Activación',
-        'Mensaje síncrono',
-        'Mensaje asíncrono',
-        'Mensaje de retorno',
-        'Mensaje a sí mismo',
-        'Fragmento combinado'
+        { type: 'actor_lifeline', label: 'Actor' },
+        { type: 'participant', label: 'Participante' },
+        { type: 'activation', label: 'Activación', disabled: true },
+        {
+            type: 'sync_message',
+            label: 'Mensaje síncrono',
+            disabled: true
+        },
+        {
+            type: 'async_message',
+            label: 'Mensaje asíncrono',
+            disabled: true
+        },
+        {
+            type: 'reply_message',
+            label: 'Mensaje de retorno',
+            disabled: true
+        },
+        {
+            type: 'self_message',
+            label: 'Mensaje a sí mismo',
+            disabled: true
+        },
+        {
+            type: 'combined_fragment',
+            label: 'Fragmento combinado',
+            disabled: true
+        },
+        {
+            type: 'destruction',
+            label: 'Destrucción',
+            disabled: true
+        }
     ]
 });
 
 const MAX_ID = 2147483647;
 
 let workspace = null;
+let controller = null;
+let selectedElement = null;
+let initialContent = '';
+let hasUnsavedChanges = false;
 
 function getDiagramId() {
     const params = new URLSearchParams(
@@ -79,11 +137,9 @@ function getDiagramId() {
 
     const id = Number(value);
 
-    if (!Number.isSafeInteger(id) || id > MAX_ID) {
-        return null;
-    }
-
-    return id;
+    return Number.isSafeInteger(id) && id <= MAX_ID
+        ? id
+        : null;
 }
 
 function configureDiagram(diagram) {
@@ -99,23 +155,31 @@ function configureDiagram(diagram) {
 }
 
 function renderPalette(type) {
-    const items = PALETTES[type] ?? [];
-
     const fragment = document.createDocumentFragment();
 
-    for (const item of items) {
+    for (const item of PALETTES[type] ?? []) {
         const button = document.createElement('button');
 
         button.type = 'button';
         button.className = 'palette-item';
-        button.textContent = item;
+        button.textContent = item.label;
+        button.dataset.elementType = item.type;
+        button.disabled = item.disabled ?? false;
 
-        button.disabled = true;
+        button.setAttribute('aria-pressed', 'false');
 
         fragment.append(button);
     }
 
     elements.palette.replaceChildren(fragment);
+}
+
+function clearPaletteSelection() {
+    for (const button of elements.palette.children) {
+        button.classList.remove('active');
+
+        button.setAttribute('aria-pressed', 'false');
+    }
 }
 
 function updateViewport(state) {
@@ -125,14 +189,18 @@ function updateViewport(state) {
 
     elements.zoomStatus.textContent =
         `Zoom: ${percentage}%`;
+
+    if (controller) {
+        controller.renderer.render(
+            controller.model,
+            controller.selectedId
+        );
+    }
 }
 
 function updateCoordinates(point) {
-    const x = Math.round(point.x);
-    const y = Math.round(point.y);
-
     elements.coordinates.textContent =
-        `X: ${x} · Y: ${y}`;
+        `X: ${Math.round(point.x)} · Y: ${Math.round(point.y)}`;
 }
 
 function updateTool(tool) {
@@ -163,26 +231,175 @@ function updateTool(tool) {
         : 'Herramienta: Desplazamiento';
 }
 
+function updateProperties(element) {
+    selectedElement = element;
+
+    elements.propertiesEmpty.hidden = Boolean(element);
+    elements.propertiesForm.hidden = !element;
+    elements.deleteButton.disabled = !element;
+
+    elements.propertiesMessage.hidden = true;
+
+    if (!element) {
+        return;
+    }
+
+    elements.elementName.value = element.name;
+    elements.elementX.value = element.x;
+    elements.elementY.value = element.y;
+    elements.elementWidth.value = element.width;
+    elements.elementHeight.value = element.height;
+    elements.elementStroke.value = element.style.stroke;
+
+    const isTransparent = element.style.fill === 'none';
+
+    elements.transparentFill.checked = isTransparent;
+    elements.elementFill.disabled = isTransparent;
+    elements.elementFill.value = isTransparent
+        ? '#ffffff'
+        : element.style.fill;
+
+    elements.elementStrokeWidth.value =
+        element.style.strokeWidth;
+}
+
+function getPropertyValues() {
+    return {
+        name: elements.elementName.value
+            .trim()
+            .normalize('NFC'),
+
+        x: elements.elementX.valueAsNumber,
+        y: elements.elementY.valueAsNumber,
+        width: elements.elementWidth.valueAsNumber,
+        height: elements.elementHeight.valueAsNumber,
+
+        style: {
+            fill: elements.transparentFill.checked
+                ? 'none'
+                : elements.elementFill.value,
+
+            stroke: elements.elementStroke.value,
+
+            strokeWidth:
+                elements.elementStrokeWidth.valueAsNumber
+        }
+    };
+}
+
+function handlePropertiesSubmit(event) {
+    event.preventDefault();
+
+    if (!selectedElement) {
+        return;
+    }
+
+    const data = getPropertyValues();
+
+    if (
+        !validateElementProperties(
+            data,
+            selectedElement.type
+        )
+    ) {
+        elements.propertiesMessage.textContent =
+            'Verifica las propiedades ingresadas.';
+
+        elements.propertiesMessage.hidden = false;
+
+        return;
+    }
+
+    controller.updateSelected(data);
+}
+
+function updateHistory(state) {
+    elements.undoButton.disabled = !state.canUndo;
+    elements.redoButton.disabled = !state.canRedo;
+}
+
+function updateContent(content) {
+    hasUnsavedChanges =
+        JSON.stringify(content) !== initialContent;
+
+    clearPaletteSelection();
+
+    elements.activeToolLabel.textContent =
+        hasUnsavedChanges
+            ? 'Cambios sin guardar'
+            : 'Herramienta: Selección';
+}
+
+function handleBeforeUnload(event) {
+    if (!hasUnsavedChanges && !controller?.dragState) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = true;
+}
+
+function handlePaletteClick(event) {
+    const button = event.target.closest(
+        '[data-element-type]'
+    );
+
+    if (!button || button.disabled) {
+        return;
+    }
+
+    controller.prepareElement(
+        button.dataset.elementType
+    );
+
+    clearPaletteSelection();
+
+    button.classList.add('active');
+
+    button.setAttribute('aria-pressed', 'true');
+
+    elements.activeToolLabel.textContent =
+        `Colocar: ${button.textContent}`;
+}
+
+function changeTool(tool) {
+    controller.cancelPlacement();
+    clearPaletteSelection();
+
+    workspace.setTool(tool);
+}
+
+function syncPlacementState() {
+    if (!controller.pendingElementType) {
+        clearPaletteSelection();
+    }
+}
+
 function bindEvents() {
-    elements.selectTool.addEventListener('click', () => {
-        workspace.setTool(TOOLS.SELECT);
-    });
+    elements.selectTool.addEventListener(
+        'click',
+        () => changeTool(TOOLS.SELECT)
+    );
 
-    elements.panTool.addEventListener('click', () => {
-        workspace.setTool(TOOLS.PAN);
-    });
+    elements.panTool.addEventListener(
+        'click',
+        () => changeTool(TOOLS.PAN)
+    );
 
-    elements.zoomIn.addEventListener('click', () => {
-        workspace.viewport.zoomIn();
-    });
+    elements.zoomIn.addEventListener(
+        'click',
+        () => workspace.viewport.zoomIn()
+    );
 
-    elements.zoomOut.addEventListener('click', () => {
-        workspace.viewport.zoomOut();
-    });
+    elements.zoomOut.addEventListener(
+        'click',
+        () => workspace.viewport.zoomOut()
+    );
 
-    elements.resetZoom.addEventListener('click', () => {
-        workspace.viewport.reset();
-    });
+    elements.resetZoom.addEventListener(
+        'click',
+        () => workspace.viewport.reset()
+    );
 
     elements.toggleGrid.addEventListener('click', () => {
         const isVisible = workspace.toggleGrid();
@@ -197,6 +414,51 @@ function bindEvents() {
             String(isVisible)
         );
     });
+
+    elements.transparentFill.addEventListener('change', () => {
+        elements.elementFill.disabled =
+            elements.transparentFill.checked;
+    });
+
+    elements.palette.addEventListener(
+        'click',
+        handlePaletteClick
+    );
+
+    elements.undoButton.addEventListener(
+        'click',
+        () => controller.undo()
+    );
+
+    elements.redoButton.addEventListener(
+        'click',
+        () => controller.redo()
+    );
+
+    elements.deleteButton.addEventListener(
+        'click',
+        () => controller.deleteSelected()
+    );
+
+    elements.propertiesForm.addEventListener(
+        'submit',
+        handlePropertiesSubmit
+    );
+
+    elements.svg.addEventListener(
+        'pointerdown',
+        syncPlacementState
+    );
+
+    document.addEventListener(
+        'keydown',
+        syncPlacementState
+    );
+
+    window.addEventListener(
+        'beforeunload',
+        handleBeforeUnload
+    );
 }
 
 async function initialize() {
@@ -222,6 +484,20 @@ async function initialize() {
             onPointerMove: updateCoordinates,
             onToolChange: updateTool
         });
+
+        controller = new EditorController(
+            workspace,
+            diagram,
+            {
+                onSelectionChange: updateProperties,
+                onHistoryChange: updateHistory,
+                onContentChange: updateContent
+            }
+        );
+
+        initialContent = JSON.stringify(
+            controller.getContent()
+        );
 
         bindEvents();
 

@@ -1,0 +1,141 @@
+import { createSvgElement } from './svg-utils.js';
+
+import {
+    renderActor,
+    renderUseCase,
+    renderSystemBoundary
+} from '../use-case/elements.js';
+
+import {
+    renderParticipant,
+    renderActorLifeline
+} from '../sequence/elements.js';
+
+const RENDERERS = new Map([
+    ['actor', renderActor],
+    ['use_case', renderUseCase],
+    ['system_boundary', renderSystemBoundary],
+    ['participant', renderParticipant],
+    ['actor_lifeline', renderActorLifeline]
+]);
+
+export class DiagramRenderer {
+    constructor(workspace) {
+        this.workspace = workspace;
+    }
+
+    render(model, selectedId = null) {
+        this.workspace.backgroundLayer.replaceChildren();
+        this.workspace.elementLayer.replaceChildren();
+        this.workspace.overlayLayer.replaceChildren();
+
+        for (const element of model.getElements()) {
+            this.renderElement(element);
+        }
+
+        const selected = model.getElement(selectedId);
+
+        if (selected) {
+            this.renderSelection(selected);
+        }
+    }
+
+    renderElement(element) {
+        const renderer = RENDERERS.get(element.type);
+
+        if (!renderer) {
+            return;
+        }
+
+        const group = createSvgElement('g', {
+            'data-element-id': element.id,
+            transform: `translate(${element.x} ${element.y})`,
+            class: 'uml-element'
+        });
+
+        if (element.type !== 'system_boundary') {
+            const hitArea = createSvgElement('rect', {
+                x: 0,
+                y: 0,
+                width: element.width,
+                height: element.height,
+                fill: 'transparent',
+                'pointer-events': 'all'
+            });
+
+            group.append(hitArea);
+        }
+
+        renderer(element, group);
+
+        const targetLayer =
+            element.type === 'system_boundary'
+                ? this.workspace.backgroundLayer
+                : this.workspace.elementLayer;
+
+        targetLayer.append(group);
+    }
+
+    renderSelection(element) {
+        const offset = 5 / this.workspace.viewport.zoom;
+
+        const selection = createSvgElement('rect', {
+            x: element.x - offset,
+            y: element.y - offset,
+            width: element.width + offset * 2,
+            height: element.height + offset * 2,
+            fill: 'none',
+            stroke: '#2563eb',
+            'stroke-width': 1.5,
+            'stroke-dasharray': '5 3',
+            'vector-effect': 'non-scaling-stroke',
+            'pointer-events': 'none'
+        });
+
+        this.workspace.overlayLayer.append(selection);
+
+        this.renderResizeHandles(element, offset);
+    }
+
+    renderResizeHandles(element, offset) {
+        const left = element.x - offset;
+        const top = element.y - offset;
+
+        const right = element.x + element.width + offset;
+        const bottom = element.y + element.height + offset;
+
+        const centerX = element.x + element.width / 2;
+        const centerY = element.y + element.height / 2;
+
+        const handles = [
+            { direction: 'nw', x: left, y: top },
+            { direction: 'n', x: centerX, y: top },
+            { direction: 'ne', x: right, y: top },
+            { direction: 'w', x: left, y: centerY },
+            { direction: 'e', x: right, y: centerY },
+            { direction: 'sw', x: left, y: bottom },
+            { direction: 's', x: centerX, y: bottom },
+            { direction: 'se', x: right, y: bottom }
+        ];
+
+        const size = 8 / this.workspace.viewport.zoom;
+
+        for (const handle of handles) {
+            const rectangle = createSvgElement('rect', {
+                x: handle.x - size / 2,
+                y: handle.y - size / 2,
+                width: size,
+                height: size,
+                fill: '#ffffff',
+                stroke: '#2563eb',
+                'stroke-width': 1.5,
+                'vector-effect': 'non-scaling-stroke',
+                'data-resize-handle': handle.direction,
+                'pointer-events': 'all',
+                class: 'resize-handle'
+            });
+
+            this.workspace.overlayLayer.append(rectangle);
+        }
+    }
+}
