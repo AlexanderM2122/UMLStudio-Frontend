@@ -45,6 +45,9 @@ import {
     DRAFT_STATES
 } from './editor/persistence/draft-manager.js';
 
+import { recoverPendingDraft }
+    from './editor/persistence/draft-recovery.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -938,9 +941,31 @@ async function initialize() {
 
     try {
         const { diagram } = await getDiagram(diagramId);
+
         const { user } = await apiRequest('/auth/me');
 
         configureDiagram(diagram);
+
+        draftManager = new DraftManager(
+            user.id,
+            diagram.id,
+            updateDraftState
+        );
+
+        const recovery = await recoverPendingDraft(
+            diagram,
+            draftManager
+        );
+
+        if (recovery.blocked) {
+            elements.shell.hidden = true;
+            elements.status.hidden = false;
+
+            elements.status.textContent =
+                'Recarga la página para resolver el respaldo pendiente.';
+
+            return;
+        }
 
         elements.shell.hidden = false;
         elements.status.hidden = true;
@@ -953,7 +978,10 @@ async function initialize() {
 
         controller = new EditorController(
             workspace,
-            diagram,
+            {
+                ...diagram,
+                content: recovery.content
+            },
             {
                 onSelectionChange: updateProperties,
                 onHistoryChange: updateHistory,
@@ -964,36 +992,24 @@ async function initialize() {
             }
         );
 
-        draftManager = new DraftManager(
-            user.id,
-            diagram.id,
-            updateDraftState
-        );
-
-        await draftManager.inspect();
-
         saveManager = new SaveManager(
-            {
-                ...diagram,
-                content: controller.getContent()
-            },
+            diagram,
             updateSaveState,
             draftManager
         );
 
-        saveManager.notify(SAVE_STATES.SAVED);
-
-        saveManager.notify(SAVE_STATES.SAVED);
+        saveManager.updateContent(
+            controller.getContent()
+        );
 
         bindEvents();
 
         workspace.setTool(TOOLS.SELECT);
 
     } catch (error) {
-        console.error('Error al inicializar el editor:', error);
-
         if (error.status === 401) {
             window.location.replace('../index.html');
+
             return;
         }
 

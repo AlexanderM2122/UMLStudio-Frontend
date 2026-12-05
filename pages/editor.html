@@ -490,6 +490,53 @@
 
     </main>
 
+    <dialog id="draft-recovery-dialog"
+            class="draft-recovery-dialog"
+            aria-labelledby="draft-recovery-title">
+
+        <h2 id="draft-recovery-title">
+            Respaldo pendiente
+        </h2>
+
+        <p id="draft-recovery-message"></p>
+
+        <dl class="draft-recovery-details">
+            <dt>Último respaldo</dt>
+            <dd id="draft-recovery-date"></dd>
+
+            <dt>Versión del respaldo</dt>
+            <dd id="draft-local-version"></dd>
+
+            <dt>Versión del servidor</dt>
+            <dd id="draft-server-version"></dd>
+        </dl>
+
+        <form method="dialog"
+            class="draft-recovery-actions">
+
+            <button type="submit"
+                    value="cancel"
+                    class="button">
+                Cancelar
+            </button>
+
+            <button type="submit"
+                    value="discard"
+                    class="button">
+                Descartar respaldo
+            </button>
+
+            <button type="submit"
+                    id="recover-draft-button"
+                    value="recover"
+                    class="button button-primary">
+                Recuperar cambios
+            </button>
+
+        </form>
+
+    </dialog>
+
     <script type="module"
             src="../js/editor.js"></script>
 

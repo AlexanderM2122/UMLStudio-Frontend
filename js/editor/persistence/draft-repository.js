@@ -113,3 +113,73 @@ export async function syncOwnedDraft(
         };
     });
 }
+
+export async function resolveDraft(
+    expectedDraft,
+    ownerId,
+    recover
+) {
+    const database = await openDraftDatabase();
+
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction(
+            DRAFT_STORE,
+            'readwrite'
+        );
+
+        const store = transaction.objectStore(
+            DRAFT_STORE
+        );
+
+        const key = [
+            expectedDraft.userId,
+            expectedDraft.diagramId
+        ];
+
+        const request = store.get(key);
+
+        let resolved = false;
+
+        request.onsuccess = () => {
+            const existing = request.result;
+
+            if (!matchesDraft(existing, expectedDraft)) {
+                return;
+            }
+
+            if (recover) {
+                store.put({
+                    ...existing,
+                    ownerId
+                });
+            } else {
+                store.delete(key);
+            }
+
+            resolved = true;
+        };
+
+        transaction.oncomplete = () => {
+            resolve(resolved);
+        };
+
+        transaction.onerror = () => {
+            reject(transaction.error ?? request.error);
+        };
+
+        transaction.onabort = () => {
+            reject(new Error(
+                'Operación local cancelada.'
+            ));
+        };
+    });
+}
+
+function matchesDraft(existing, expected) {
+    return Boolean(existing) &&
+        existing.ownerId === expected.ownerId &&
+        existing.version === expected.version &&
+        existing.updatedAt === expected.updatedAt &&
+        JSON.stringify(existing.content) ===
+            JSON.stringify(expected.content);
+}

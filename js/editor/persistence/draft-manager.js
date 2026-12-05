@@ -1,6 +1,7 @@
 import {
     getDraft,
-    syncOwnedDraft
+    syncOwnedDraft,
+    resolveDraft
 } from './draft-repository.js';
 
 export const DRAFT_STATES = Object.freeze({
@@ -44,8 +45,12 @@ export class DraftManager {
                     : DRAFT_STATES.EMPTY
             );
 
+            return draft;
+
         } catch {
             this.notify(DRAFT_STATES.ERROR);
+
+            return null;
         }
     }
 
@@ -100,6 +105,35 @@ export class DraftManager {
             if (revision === this.revision) {
                 this.notify(DRAFT_STATES.ERROR);
             }
+        }
+    }
+
+    async resolveExistingDraft(draft, recover) {
+        try {
+            const resolved = await resolveDraft(
+                draft,
+                this.ownerId,
+                recover
+            );
+
+            if (!resolved) {
+                this.notify(DRAFT_STATES.EXISTING);
+
+                return false;
+            }
+
+            this.notify(
+                recover
+                    ? DRAFT_STATES.BACKED_UP
+                    : DRAFT_STATES.EMPTY
+            );
+
+            return true;
+
+        } catch {
+            this.notify(DRAFT_STATES.ERROR);
+
+            return false;
         }
     }
 }
