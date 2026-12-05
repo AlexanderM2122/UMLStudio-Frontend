@@ -57,3 +57,59 @@ export function deleteDraft(userId, diagramId) {
         store => store.delete([userId, diagramId])
     );
 }
+
+export async function syncOwnedDraft(
+    userId,
+    diagramId,
+    ownerId,
+    draft
+) {
+    const database = await openDraftDatabase();
+
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction(
+            DRAFT_STORE,
+            'readwrite'
+        );
+
+        const store = transaction.objectStore(
+            DRAFT_STORE
+        );
+
+        const key = [userId, diagramId];
+        const request = store.get(key);
+
+        let updated = false;
+
+        request.onsuccess = () => {
+            const existing = request.result;
+
+            if (existing && existing.ownerId !== ownerId) {
+                return;
+            }
+
+            if (draft) {
+                store.put(draft);
+            } else {
+                store.delete(key);
+            }
+
+            updated = true;
+        };
+
+        transaction.oncomplete = () => {
+            resolve(updated);
+        };
+
+        transaction.onerror = () => {
+            reject(transaction.error ?? request.error);
+        };
+
+        transaction.onabort = () => {
+            reject(
+                transaction.error ??
+                new Error('Transacción local cancelada.')
+            );
+        };
+    });
+}

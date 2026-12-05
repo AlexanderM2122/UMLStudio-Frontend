@@ -530,3 +530,26 @@ a:focus-visible {
 .save-status[data-state="unauthorized"] {
     color: #b91c1c;
 }
+
+/* Estado del respaldo temporal */
+
+.draft-status {
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.draft-status[data-state="backed_up"] {
+    color: #86efac;
+}
+
+.draft-status[data-state="pending"] {
+    color: #93c5fd;
+}
+
+.draft-status[data-state="existing"] {
+    color: #fcd34d;
+}
+
+.draft-status[data-state="error"] {
+    color: #fca5a5;
+}

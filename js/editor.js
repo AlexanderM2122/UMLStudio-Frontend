@@ -38,6 +38,13 @@ import {
     SAVE_STATES
 } from './editor/persistence/save-manager.js';
 
+import { apiRequest } from './api/client.js';
+
+import {
+    DraftManager,
+    DRAFT_STATES
+} from './editor/persistence/draft-manager.js';
+
 const elements = {
     shell: document.getElementById('editor-shell'),
     status: document.getElementById('editor-status'),
@@ -143,6 +150,9 @@ const elements = {
 
     saveStatus:
         document.getElementById('save-status'),
+
+    draftStatus:
+        document.getElementById('draft-status'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -190,6 +200,7 @@ let workspace = null;
 let controller = null;
 let selectedElement = null;
 let saveManager = null;
+let draftManager = null;
 
 function getDiagramId() {
     const params = new URLSearchParams(
@@ -721,6 +732,33 @@ function updateSaveState(status) {
         getSaveButtonLabel(status.state);
 }
 
+function updateDraftState(state) {
+    const messages = {
+        [DRAFT_STATES.EMPTY]:
+            '',
+
+        [DRAFT_STATES.PENDING]:
+            'Actualizando respaldo...',
+
+        [DRAFT_STATES.BACKED_UP]:
+            'Respaldo local actualizado',
+
+        [DRAFT_STATES.EXISTING]:
+            'Existe un respaldo pendiente de recuperación.',
+
+        [DRAFT_STATES.ERROR]:
+            'No fue posible crear el respaldo local.'
+    };
+
+    elements.draftStatus.textContent =
+        messages[state];
+
+    elements.draftStatus.dataset.state = state;
+
+    elements.draftStatus.hidden =
+        state === DRAFT_STATES.EMPTY;
+}
+
 function getSaveButtonLabel(state) {
     switch (state) {
         case SAVE_STATES.SAVING:
@@ -900,6 +938,7 @@ async function initialize() {
 
     try {
         const { diagram } = await getDiagram(diagramId);
+        const { user } = await apiRequest('/auth/me');
 
         configureDiagram(diagram);
 
@@ -925,13 +964,24 @@ async function initialize() {
             }
         );
 
+        draftManager = new DraftManager(
+            user.id,
+            diagram.id,
+            updateDraftState
+        );
+
+        await draftManager.inspect();
+
         saveManager = new SaveManager(
             {
                 ...diagram,
                 content: controller.getContent()
             },
-            updateSaveState
+            updateSaveState,
+            draftManager
         );
+
+        saveManager.notify(SAVE_STATES.SAVED);
 
         saveManager.notify(SAVE_STATES.SAVED);
 
@@ -941,7 +991,7 @@ async function initialize() {
 
     } catch (error) {
         console.error('Error al inicializar el editor:', error);
-        
+
         if (error.status === 401) {
             window.location.replace('../index.html');
             return;

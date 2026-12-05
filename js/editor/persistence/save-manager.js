@@ -11,7 +11,7 @@ export const SAVE_STATES = Object.freeze({
 });
 
 export class SaveManager {
-    constructor(diagram, onStateChange = () => {}) {
+    constructor(diagram, onStateChange = () => {}, draftManager = null) {
         this.diagramId = diagram.id;
         this.version = diagram.version;
 
@@ -23,6 +23,8 @@ export class SaveManager {
 
         this.onStateChange = onStateChange;
         this.state = SAVE_STATES.SAVED;
+
+        this.draftManager = draftManager;
     }
 
     hasChanges() {
@@ -33,6 +35,14 @@ export class SaveManager {
         return this.hasChanges() &&
             !this.isSaving &&
             !this.hasConflict;
+    }
+
+    syncDraft() {
+        this.draftManager?.sync(
+            this.version,
+            JSON.parse(this.currentContent),
+            this.hasChanges() || this.isSaving
+        );
     }
 
     notify(state) {
@@ -49,6 +59,13 @@ export class SaveManager {
 
     updateContent(content) {
         this.currentContent = JSON.stringify(content);
+
+        this.syncDraft();
+
+        if (this.isSaving) {
+            this.notify(SAVE_STATES.SAVING);
+            return;
+        }
 
         if (this.isSaving) {
             this.notify(SAVE_STATES.SAVING);
@@ -90,6 +107,7 @@ export class SaveManager {
             this.savedContent = snapshot;
 
             this.isSaving = false;
+            this.syncDraft();
 
             this.notify(
                 this.hasChanges()
@@ -101,6 +119,8 @@ export class SaveManager {
 
         } catch (error) {
             this.isSaving = false;
+
+            this.syncDraft();
             this.handleSaveError(error);
 
             return false;
