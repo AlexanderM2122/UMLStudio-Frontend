@@ -25,6 +25,14 @@ import {
     getDefaultMessageName,
     findLifelineAtPoint
 } from '../sequence/sequence-rules.js';
+import {
+    calculateMessageMovement,
+    calculateExecutionMovement,
+    getMessageMovementRange
+} from '../sequence/interaction-movement.js';
+
+import { generateActivations }
+    from '../sequence/activation-generator.js';
 
 export class EditorController {
     constructor(workspace, diagram, callbacks = {}) {
@@ -250,6 +258,66 @@ export class EditorController {
         );
     }
 
+    startRelationshipDrag(event, point, id, direction = null) {
+        const item = this.model.getRelationship(id);
+
+        if (
+            !item ||
+            (
+                !isMessageType(item.type) &&
+                !isExecutionType(item.type)
+            )
+        ) {
+            return;
+        }
+
+        this.dragState = {
+            mode: 'relationship',
+            pointerId: event.pointerId,
+            relationshipId: id,
+            startY: point.y,
+            direction,
+            initialRelationship: structuredClone(item)
+        };
+
+        this.workspace.svg.setPointerCapture(
+            event.pointerId
+        );
+
+        event.preventDefault();
+    }
+
+    moveRelationship(point) {
+        const drag = this.dragState;
+        const item = drag.initialRelationship;
+
+        const deltaY = point.y - drag.startY;
+
+        const changes = isMessageType(item.type)
+            ? calculateMessageMovement(
+                this.model,
+                item,
+                deltaY
+            )
+            : calculateExecutionMovement(
+                this.model,
+                item,
+                deltaY,
+                drag.direction
+            );
+
+        if (!changes) {
+            return;
+        }
+
+        this.model.updateRelationship(
+            drag.relationshipId,
+            changes
+        );
+
+        this.refresh();
+    }
+
     prepareMessage(type) {
         if (
             this.diagramType !== 'sequence' ||
@@ -386,6 +454,18 @@ export class EditorController {
             return false;
         }
 
+        const range = getMessageMovementRange(
+            this.model,
+            message
+        );
+
+        if (
+            changes.y < range.min ||
+            changes.y > range.max
+        ) {
+            return false;
+        }
+
         if (
             !validateMessage(
                 this.model,
@@ -411,6 +491,35 @@ export class EditorController {
         }
 
         return false;
+    }
+
+    generateAutomaticActivations() {
+        if (
+            this.diagramType !== 'sequence' ||
+            this.dragState
+        ) {
+            return;
+        }
+
+        this.cancelPlacement();
+
+        const created = generateActivations(this.model);
+
+        if (created === 0) {
+            this.refresh();
+
+            this.callbacks.onEditorMessage(
+                'No se encontraron nuevas activaciones compatibles.'
+            );
+
+            return;
+        }
+
+        this.commit();
+
+        this.callbacks.onEditorMessage(
+            `Activaciones generadas: ${created}.`
+        );
     }
 
     prepareExecution(type) {
@@ -748,27 +857,52 @@ export class EditorController {
             return;
         }
 
+        if (this.handlePendingPlacement(event, point)) {
+            return;
+        }
+
+        if (this.handleResizeSelection(event, point)) {
+            return;
+        }
+
+        if (this.handleRelationshipSelection(event, point)) {
+            return;
+        }
+
+        this.handleElementSelection(event, point);
+    }
+
+    handlePendingPlacement(event, point) {
         if (this.pendingRelationshipType) {
             event.preventDefault();
 
-            const type = this.pendingRelationshipType;
+            this.handlePendingRelationship(event, point);
 
-            if (isMessageType(type)) {
-                this.handleMessagePlacement(event, point);
-            } else if (isExecutionType(type)) {
-                this.handleExecutionPlacement(event, point);
-            } else {
-                this.handleRelationshipPlacement(event);
-            }
-
-            return;
+            return true;
         }
 
         if (this.pendingElementType) {
             this.addElement(this.pendingElementType, point);
-            return;
+
+            return true;
         }
 
+        return false;
+    }
+
+    handlePendingRelationship(event, point) {
+        const type = this.pendingRelationshipType;
+
+        if (isMessageType(type)) {
+            this.handleMessagePlacement(event, point);
+        } else if (isExecutionType(type)) {
+            this.handleExecutionPlacement(event, point);
+        } else {
+            this.handleRelationshipPlacement(event);
+        }
+    }
+
+    handleResizeSelection(event, point) {
         const resizeHandle = event.target.closest(
             '[data-resize-handle]'
         );
@@ -780,24 +914,64 @@ export class EditorController {
                 resizeHandle.dataset.resizeHandle
             );
 
-            return;
+            return true;
         }
 
-        const relationshipGroup = event.target.closest(
+        const executionHandle = event.target.closest(
+            '[data-execution-handle]'
+        );
+
+        if (executionHandle) {
+            this.startRelationshipDrag(
+                event,
+                point,
+                executionHandle.dataset.executionId,
+                executionHandle.dataset.executionHandle
+            );
+
+            return true;
+        }
+
+        return false;
+    }
+
+    handleRelationshipSelection(event, point) {
+        const group = event.target.closest(
             '[data-relationship-id]'
         );
 
-        if (relationshipGroup) {
-            this.selectRelationship(
-                relationshipGroup.dataset.relationshipId
-            );
-
-            event.preventDefault();
-
-            return;
+        if (!group) {
+            return false;
         }
 
-        const group = event.target.closest('[data-element-id]');
+        const id = group.dataset.relationshipId;
+        const item = this.model.getRelationship(id);
+
+        this.selectRelationship(id);
+
+        if (
+            item &&
+            (
+                isMessageType(item.type) ||
+                isExecutionType(item.type)
+            )
+        ) {
+            this.startRelationshipDrag(
+                event,
+                point,
+                id
+            );
+        }
+
+        event.preventDefault();
+
+        return true;
+    }
+
+    handleElementSelection(event, point) {
+        const group = event.target.closest(
+            '[data-element-id]'
+        );
 
         if (!group) {
             this.selectElement(null);
@@ -813,7 +987,10 @@ export class EditorController {
         }
 
         this.selectElement(element.id);
+        this.startElementDrag(event, point, element);
+    }
 
+    startElementDrag(event, point, element) {
         this.dragState = {
             mode: 'move',
             pointerId: event.pointerId,
@@ -823,7 +1000,9 @@ export class EditorController {
             initialElement: structuredClone(element)
         };
 
-        this.workspace.svg.setPointerCapture(event.pointerId);
+        this.workspace.svg.setPointerCapture(
+            event.pointerId
+        );
 
         event.preventDefault();
     }
@@ -846,6 +1025,11 @@ export class EditorController {
         }
 
         const drag = this.dragState;
+
+        if (drag.mode === 'relationship') {
+            this.moveRelationship(point);
+            return;
+        }
 
         if (drag.mode === 'resize') {
             const changes = calculateResize(
@@ -899,10 +1083,17 @@ export class EditorController {
         this.dragState = null;
 
         if (event.type !== 'pointerup') {
-            this.model.updateElement(
-                drag.elementId,
-                drag.initialElement
-            );
+            if (drag.mode === 'relationship') {
+                this.model.updateRelationship(
+                    drag.relationshipId,
+                    drag.initialRelationship
+                );
+            } else {
+                this.model.updateElement(
+                    drag.elementId,
+                    drag.initialElement
+                );
+            }
         }
 
         if (

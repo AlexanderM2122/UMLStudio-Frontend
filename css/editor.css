@@ -466,3 +466,23 @@ a:focus-visible {
 #diagram-svg.is-panning .uml-execution {
     cursor: grabbing;
 }
+
+#diagram-svg[data-tool="select"] .uml-message,
+#diagram-svg[data-tool="select"] .uml-execution {
+    cursor: ns-resize;
+}
+
+#diagram-svg.is-connecting .uml-message,
+#diagram-svg.is-connecting .uml-execution {
+    cursor: crosshair;
+}
+
+.execution-handle {
+    cursor: ns-resize;
+}
+
+#diagram-svg[data-tool="pan"] .execution-handle,
+#diagram-svg.is-connecting .execution-handle,
+#diagram-svg.is-placing .execution-handle {
+    pointer-events: none;
+}

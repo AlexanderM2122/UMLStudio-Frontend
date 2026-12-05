@@ -24,7 +24,10 @@ import {
     isMessageType,
     isLifeline,
     isExecutionType,
-    getLifelineEnd
+    getLifelineEnd,
+    getLifelineX,
+    EXECUTION_TYPES,
+    SEQUENCE_LIMITS
 } from '../sequence/sequence-rules.js';
 
 const RENDERERS = new Map([
@@ -100,6 +103,26 @@ export class DiagramRenderer {
 
         if (selected) {
             this.renderSelection(selected);
+        }
+
+        const selectedRelationship = model.getRelationship(
+            selectedRelationshipId
+        );
+
+        if (
+            selectedRelationship?.type ===
+            EXECUTION_TYPES.ACTIVATION
+        ) {
+            const participant = model.getElement(
+                selectedRelationship.sourceId
+            );
+
+            if (participant) {
+                this.renderExecutionHandles(
+                    selectedRelationship,
+                    participant
+                );
+            }
         }
     }
 
@@ -266,5 +289,46 @@ export class DiagramRenderer {
         }
 
         this.workspace.relationshipLayer.append(group);
+    }
+
+    renderExecutionHandles(item, element) {
+        const zoom = this.workspace.viewport.zoom;
+
+        const centerX = getLifelineX(element);
+
+        const width =
+            SEQUENCE_LIMITS.ACTIVATION_WIDTH + 8 / zoom;
+
+        const height = 8 / zoom;
+
+        const handles = [
+            {
+                direction: 'n',
+                y: item.y
+            },
+            {
+                direction: 's',
+                y: item.y + item.height
+            }
+        ];
+
+        for (const handle of handles) {
+            const rectangle = createSvgElement('rect', {
+                x: centerX - width / 2,
+                y: handle.y - height / 2,
+                width,
+                height,
+                fill: '#ffffff',
+                stroke: '#2563eb',
+                'stroke-width': 1.5,
+                'vector-effect': 'non-scaling-stroke',
+                'pointer-events': 'all',
+                'data-execution-handle': handle.direction,
+                'data-execution-id': item.id,
+                class: 'execution-handle'
+            });
+
+            this.workspace.overlayLayer.append(rectangle);
+        }
     }
 }

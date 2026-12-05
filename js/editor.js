@@ -101,6 +101,12 @@ const elements = {
 
     executionPropertiesStatus:
         document.getElementById('execution-properties-status'),
+
+    sequenceTools:
+        document.getElementById('sequence-tools'),
+
+    generateActivations:
+        document.getElementById('generate-activations'),
 };
 
 const DIAGRAM_TYPES = Object.freeze({
@@ -176,6 +182,9 @@ function getDiagramId() {
 function configureDiagram(diagram) {
     elements.title.textContent = diagram.name;
     elements.type.textContent = DIAGRAM_TYPES[diagram.type];
+
+    elements.sequenceTools.hidden =
+    diagram.type !== 'sequence';
 
     elements.backLink.href =
         `./project.html?id=${encodeURIComponent(diagram.project_id)}`;
@@ -632,6 +641,15 @@ function bindEvents() {
     elements.deleteButton.addEventListener(
         'click',
         () => controller.deleteSelected()
+    );
+
+    elements.generateActivations.addEventListener(
+        'click',
+        () => {
+            controller.generateAutomaticActivations();
+
+            clearPaletteSelection();
+        }
     );
 
     elements.propertiesForm.addEventListener(
